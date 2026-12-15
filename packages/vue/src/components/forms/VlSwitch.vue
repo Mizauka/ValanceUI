@@ -49,18 +49,21 @@ const effectiveSize = computed<'sm' | 'md'>(() => {
 })
 
 // Exact Flutter metrics:
-// sm: w=40, h=24, thumb=16 (rest 12..16), maxTravel=15, maxOverX=10, maxOverY=7
-// md: w=56, h=32, thumb=24 (rest 20..24), maxTravel=23, maxOverX=14, maxOverY=10
+// sm: w=40, h=24, thumb=16 (rest 12..16, pressed 29.28), maxTravel=15, maxOverX=10, maxOverY=7
+// md: w=56, h=32, thumb=24 (rest 20..24, pressed 39.04), maxTravel=23, maxOverX=14, maxOverY=10
+// `baseD` is intentionally >= max pressed diameter so GPU transform ONLY downscales (<= 0.76),
+// eliminating Chromium bitmap upscaling blur and jagged sub-pixel border aliasing.
 const metrics = computed(() => {
   if (effectiveSize.value === 'sm') {
-    return { w: 40, h: 24, thumb: 16, maxTravel: 15, maxOverX: 10, maxOverY: 7 }
+    return { w: 40, h: 24, thumb: 16, baseD: 40, maxTravel: 15, maxOverX: 10, maxOverY: 7 }
   }
-  return { w: 56, h: 32, thumb: 24, maxTravel: 23, maxOverX: 14, maxOverY: 10 }
+  return { w: 56, h: 32, thumb: 24, baseD: 52, maxTravel: 23, maxOverX: 14, maxOverY: 10 }
 })
 
 const trackRef = ref<HTMLElement | null>(null)
 const trackBgRef = ref<HTMLElement | null>(null)
 const thumbRef = ref<HTMLElement | null>(null)
+const thumbCircleRef = ref<SVGCircleElement | null>(null)
 
 const dragging = ref(false)
 const pressed = ref(false)
@@ -218,8 +221,8 @@ function paintDomFrame(): void {
     const hoverT = reduced || props.disabled ? 0 : Math.max(0, Math.min(1, hoverSpring.value))
     const hoverSize = restSize * (1 + 0.08 * hoverT * Math.max(0, 1 - lift01))
     const targetDiameter = hoverSize + (draggedDiameter - hoverSize) * lift
-    const baseD = m.thumb
-    const gpuScale = Math.max(0.5, Math.min(3.0, targetDiameter / Math.max(1, baseD)))
+    const baseD = m.baseD
+    const gpuScale = Math.max(0.15, Math.min(1.0, targetDiameter / Math.max(1, baseD)))
 
     // Sub-pixel exact center matching Flutter: left = 5 + rawVal * travelSpan, size = restSize
     const restLeft = 5 + rawVal * travelSpan
@@ -237,20 +240,26 @@ function paintDomFrame(): void {
 
     const thumbRimAlpha = Math.max(0, Math.min(1, lift01 * clampedVal))
     thumbEl.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${gpuScale.toFixed(4)})`
-    thumbEl.style.backgroundColor = thumbColor
-    if (thumbRimAlpha > 0.02) {
-      const rimColor = vlPressBrighten(c.accentBase, {
-        isDark: c.isDark,
-        bgHover: c.bgHover,
-        amount: lift01 * 0.65,
-      })
-      const rimW = 1.5 / Math.max(1, gpuScale)
-      thumbEl.style.borderStyle = 'solid'
-      thumbEl.style.borderWidth = `${rimW.toFixed(2)}px`
-      thumbEl.style.borderColor = hexWithAlpha(rimColor, thumbRimAlpha)
-    } else {
-      thumbEl.style.borderWidth = '0px'
-      thumbEl.style.borderColor = 'transparent'
+
+    const circle = thumbCircleRef.value
+    if (circle) {
+      circle.setAttribute('fill', thumbColor)
+      if (thumbRimAlpha > 0.02) {
+        const rimColor = vlPressBrighten(c.accentBase, {
+          isDark: c.isDark,
+          bgHover: c.bgHover,
+          amount: lift01 * 0.65,
+        })
+        // Exact 1.5px screen-space vector stroke inside the outer 50-unit radius
+        const strokeUnits = (1.5 / Math.max(8, targetDiameter)) * 100
+        circle.setAttribute('r', (50 - strokeUnits / 2).toFixed(2))
+        circle.setAttribute('stroke', hexWithAlpha(rimColor, thumbRimAlpha))
+        circle.setAttribute('stroke-width', strokeUnits.toFixed(2))
+      } else {
+        circle.setAttribute('r', '50')
+        circle.setAttribute('stroke', 'none')
+        circle.setAttribute('stroke-width', '0')
+      }
     }
   }
 }
@@ -552,7 +561,11 @@ onBeforeUnmount(() => {
       @pointerleave="onTrackHover(false, $event)"
     >
       <span ref="trackBgRef" class="vl-switch-track-bg" />
-      <span ref="thumbRef" class="vl-switch-thumb" />
+      <span ref="thumbRef" class="vl-switch-thumb">
+        <svg class="vl-switch-thumb-svg" viewBox="0 0 100 100" aria-hidden="true">
+          <circle ref="thumbCircleRef" cx="50" cy="50" r="50" />
+        </svg>
+      </span>
     </span>
   </button>
 </template>
@@ -660,29 +673,35 @@ onBeforeUnmount(() => {
   position: absolute;
   left: 0;
   top: 0;
-  border-radius: 50%;
-  box-sizing: border-box;
-  background-color: var(--text-muted);
+  display: block;
   transform-origin: center center;
   will-change: transform;
   pointer-events: none;
 }
 
+.vl-switch-thumb-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: var(--text-muted);
+}
+
 .vl-switch-track.sz-sm .vl-switch-thumb {
-  width: 16px;
-  height: 16px;
+  width: 40px;
+  height: 40px;
 }
 
 .vl-switch-track.sz-md .vl-switch-thumb {
-  width: 24px;
-  height: 24px;
+  width: 52px;
+  height: 52px;
 }
 
-.vl-switch-track.checked.t-primary .vl-switch-thumb {
-  background-color: var(--accent-primary-ink);
+.vl-switch-track.checked.t-primary .vl-switch-thumb-svg {
+  fill: var(--accent-primary-ink);
 }
 
-.vl-switch-track.checked.t-secondary .vl-switch-thumb {
-  background-color: var(--accent-secondary-ink);
+.vl-switch-track.checked.t-secondary .vl-switch-thumb-svg {
+  fill: var(--accent-secondary-ink);
 }
 </style>

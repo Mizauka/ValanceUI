@@ -177,19 +177,19 @@ describe('Flutter v0.5 parity — Motion, Springs & Color Engine', () => {
 
     expect(track.classes()).toContain('sz-sm')
     expect(trackBg.exists()).toBe(true)
-    // OFF state: 1px border & 12px resting diameter (12 / 16 = 0.75 scale)
+    // OFF state: 1px border & 12px resting diameter downscaled from 40px supersampled base (12 / 40 = 0.30)
     expect(trackBg.attributes('style')).toMatch(/border-width:\s*1(?:\.00)?px/)
-    expect(thumb.attributes('style')).toContain('scale(0.7500)')
+    expect(thumb.attributes('style')).toContain('scale(0.3000)')
 
     await sw.setProps({ modelValue: true })
     await sw.vm.$nextTick()
-    // ON state (after deterministic snap/settle when toggled via prop or click)
+    // ON state (md: 24px resting diameter downscaled from 52px supersampled base = 0.4615)
     const swOn = mount(VlSwitch, {
       props: { modelValue: true, size: 'md', label: 'Large Switch' },
     })
     expect(swOn.find('.vl-switch-track').classes()).toContain('sz-md')
     expect(swOn.find('.vl-switch-track-bg').attributes('style')).toMatch(/border-width:\s*3(?:\.00)?px/)
-    expect(swOn.find('.vl-switch-thumb').attributes('style')).toContain('scale(1.0000)')
+    expect(swOn.find('.vl-switch-thumb').attributes('style')).toContain('scale(0.4615)')
 
     // Drag across track commits toggle cleanly (OFF -> ON)
     const swDrag = mount(VlSwitch, { props: { modelValue: false, size: 'sm' } })

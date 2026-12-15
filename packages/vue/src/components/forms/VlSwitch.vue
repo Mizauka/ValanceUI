@@ -247,7 +247,7 @@ function paintDomFrame(): void {
 
     circle.setAttribute('cx', centerX.toFixed(2))
     circle.setAttribute('cy', centerY.toFixed(2))
-    circle.setAttribute('fill', thumbColor)
+    circle.style.fill = thumbColor
     if (thumbRimAlpha > 0.02) {
       const rimColor = vlPressBrighten(c.accentBase, {
         isDark: c.isDark,
@@ -256,12 +256,12 @@ function paintDomFrame(): void {
       })
       const strokeW = 1.5
       circle.setAttribute('r', Math.max(1, radius - strokeW / 2).toFixed(2))
-      circle.setAttribute('stroke', hexWithAlpha(rimColor, thumbRimAlpha))
-      circle.setAttribute('stroke-width', String(strokeW))
+      circle.style.stroke = hexWithAlpha(rimColor, thumbRimAlpha)
+      circle.style.strokeWidth = `${strokeW}px`
     } else {
       circle.setAttribute('r', radius.toFixed(2))
-      circle.setAttribute('stroke', 'none')
-      circle.setAttribute('stroke-width', '0')
+      circle.style.stroke = 'none'
+      circle.style.strokeWidth = '0px'
     }
   }
 }
@@ -306,7 +306,7 @@ function armSuppressClick(): void {
   suppressTimer = setTimeout(() => {
     suppressNextClick = false
     suppressTimer = null
-  }, 80)
+  }, 250)
 }
 
 function onRowPointerDown(e: PointerEvent): void {
@@ -480,6 +480,7 @@ watch(
   (val) => {
     if (activePointerId !== null) return
     const target = val ? 1 : 0
+    if (Math.abs(posSpring.target - target) < 1e-4) return
     if (prefersReducedMotion()) {
       posSpring.jumpTo(target)
     } else {
@@ -573,9 +574,9 @@ onBeforeUnmount(() => {
         <circle
           ref="thumbCircleRef"
           class="vl-switch-thumb"
-          :cx="5 + (modelValue ? metrics.w - 9 - metrics.thumb : 0) + (modelValue ? metrics.thumb : metrics.thumb - 4) / 2"
-          :cy="metrics.h / 2"
-          :r="(modelValue ? metrics.thumb : metrics.thumb - 4) / 2"
+          cx="11"
+          cy="12"
+          r="6"
         />
       </svg>
     </span>

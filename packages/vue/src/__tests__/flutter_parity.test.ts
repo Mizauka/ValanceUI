@@ -191,9 +191,15 @@ describe('Flutter v0.5 parity — Motion, Springs & Color Engine', () => {
     expect(swOn.find('.vl-switch-track-bg').attributes('style')).toMatch(/border-width:\s*3(?:\.00)?px/)
     expect(swOn.find('.vl-switch-thumb').attributes('r')).toBe('12.00')
 
-    // Drag across track commits toggle cleanly (OFF -> ON)
+    // Drag across track commits toggle cleanly (OFF -> ON) and Vue re-render never clobbers SVG r/cx
     const swDrag = mount(VlSwitch, { props: { modelValue: false, size: 'sm' } })
+    const dragCircle = swDrag.find('.vl-switch-thumb').element as SVGCircleElement
     await swDrag.find('.vl-switch-track').trigger('pointerdown', { clientX: 10, clientY: 12, pointerId: 9, button: 0, pointerType: 'mouse' })
+    dragCircle.setAttribute('cx', '18.50')
+    dragCircle.setAttribute('r', '14.00')
+    await swDrag.setProps({ label: 'Updated while dragging' })
+    expect(dragCircle.getAttribute('cx')).toBe('18.50')
+    expect(dragCircle.getAttribute('r')).toBe('14.00')
     window.dispatchEvent(new PointerEvent('pointermove', { clientX: 35, clientY: 12, pointerId: 9, pointerType: 'mouse' }))
     window.dispatchEvent(new PointerEvent('pointerup', { clientX: 35, clientY: 12, pointerId: 9, pointerType: 'mouse' }))
     expect(swDrag.emitted('update:modelValue')?.[0]).toEqual([true])

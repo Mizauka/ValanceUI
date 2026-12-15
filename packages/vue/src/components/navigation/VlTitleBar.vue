@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import VlIcon from '../icons/VlIcon.vue'
+import type { IconName } from '../icons/iconRegistry'
 import { useLocale } from '../../composables/useLocale'
+import type { ExpandableHeaderController } from '../../composables/useExpandableHeader'
 
 const { messages } = useLocale()
 
@@ -17,6 +19,11 @@ withDefaults(
     rightActive?: boolean
     leftTitle?: string
     rightTitle?: string
+    rightIcon?: IconName
+    showScrollDivider?: boolean
+    rightPadding?: string
+    transparent?: boolean
+    headerController?: ExpandableHeaderController
   }>(),
   {
     mode: 'desktop',
@@ -26,6 +33,11 @@ withDefaults(
     showRightToggle: true,
     leftActive: false,
     rightActive: false,
+    rightIcon: undefined,
+    showScrollDivider: false,
+    rightPadding: undefined,
+    transparent: false,
+    headerController: undefined,
   },
 )
 
@@ -36,14 +48,24 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <header class="vl-titlebar shape-rect" :class="`mode-${mode}`">
+  <header
+    class="vl-titlebar shape-rect"
+    :class="[
+      `mode-${mode}`,
+      {
+        'is-transparent': transparent,
+        'show-scroll-divider': showScrollDivider && headerController?.scrolled.value,
+      },
+    ]"
+    :style="rightPadding ? { paddingRight: rightPadding } : undefined"
+  >
     <div class="vl-tb-left">
       <slot name="left">
         <template v-if="mode === 'mobile'">
           <button
             v-if="showLeftToggle"
             type="button"
-            class="vl-panel-toggle"
+            class="vl-panel-toggle is-mobile-circle"
             :class="{ active: leftActive }"
             :title="leftTitle ?? messages.nav.titleBarLeftTitle"
             @click="emit('toggle-left')"
@@ -89,7 +111,7 @@ const emit = defineEmits<{
           :title="rightTitle ?? messages.nav.titleBarRightTitle"
           @click="emit('toggle-right')"
         >
-          <VlIcon :name="mode === 'mobile' ? 'comment' : 'panel-right'" :size="15" />
+          <VlIcon :name="rightIcon ?? (mode === 'mobile' ? 'comment' : 'panel-right')" :size="15" />
         </button>
       </slot>
     </div>
@@ -108,6 +130,20 @@ const emit = defineEmits<{
   user-select: none;
   gap: 12px;
   flex-shrink: 0;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.18s var(--ease-decel);
+}
+
+.vl-titlebar.is-transparent {
+  background-color: transparent;
+}
+
+.vl-titlebar.show-scroll-divider {
+  border-bottom-color: var(--divider-hairline);
+}
+
+.vl-panel-toggle.is-mobile-circle {
+  border-radius: calc(var(--tb-btn-size) / 2);
 }
 
 .vl-titlebar.mode-tablet {

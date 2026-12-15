@@ -7,11 +7,13 @@ const props = withDefaults(
     toast?: ToastMessage | null
     position?: 'bottom' | 'top'
     contained?: boolean
+    bottomOffset?: string
   }>(),
   {
     toast: undefined,
     position: 'bottom',
     contained: false,
+    bottomOffset: undefined,
   },
 )
 
@@ -20,10 +22,18 @@ const activeToast = computed(() =>
   props.toast !== undefined ? props.toast : store.toast.value,
 )
 
+const resolvedBottom = computed(() => activeToast.value?.bottomOffset ?? props.bottomOffset)
+
 function handleDismiss() {
   if (props.toast === undefined) {
     store.dismiss()
   }
+}
+
+function handleAction() {
+  const cb = activeToast.value?.onAction
+  handleDismiss()
+  cb?.()
 }
 </script>
 
@@ -33,11 +43,20 @@ function handleDismiss() {
       v-if="activeToast"
       class="vl-toast shape-pill"
       :class="[`t-${activeToast.tone}`, `pos-${position}`, { contained }]"
+      :style="position === 'bottom' && resolvedBottom ? { bottom: resolvedBottom } : undefined"
       role="status"
       @click="handleDismiss"
     >
       <span class="vl-toast-dot shape-circle" aria-hidden="true" />
       <span class="vl-toast-text">{{ activeToast.text }}</span>
+      <button
+        v-if="activeToast.actionLabel"
+        type="button"
+        class="vl-toast-action shape-pill"
+        @click.stop="handleAction"
+      >
+        {{ activeToast.actionLabel }}
+      </button>
     </div>
   </Transition>
 </template>
@@ -101,8 +120,8 @@ function handleDismiss() {
 }
 
 .vl-toast-dot {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   background-color: currentColor;
   flex-shrink: 0;
 }
@@ -110,6 +129,22 @@ function handleDismiss() {
 .vl-toast-text {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.vl-toast-action {
+  margin-left: 4px;
+  padding: 2px 9px;
+  background-color: rgba(255, 255, 255, 0.22);
+  color: currentColor;
+  font-size: var(--ui-font-xs);
+  font-weight: 800;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.vl-toast-action:hover {
+  background-color: rgba(255, 255, 255, 0.34);
 }
 
 .vl-toast-fade-enter-active,

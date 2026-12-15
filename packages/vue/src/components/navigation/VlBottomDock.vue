@@ -4,6 +4,7 @@ import VlIcon from '../icons/VlIcon.vue'
 import type { IconName } from '../icons/iconRegistry'
 import { useNavScrubGesture } from '../../composables/useNavScrubGesture'
 import { useLocale } from '../../composables/useLocale'
+import { useDockStyle, type VlDockStyle } from '../overlays/vlDockSheetMetrics'
 
 const { messages } = useLocale()
 
@@ -19,18 +20,27 @@ const props = withDefaults(
     modelValue: string
     items: BottomDockItem[]
     variant?: 'capsule' | 'bar'
+    dockStyle?: VlDockStyle
     contained?: boolean
     embedded?: boolean
     width?: string
     ariaLabel?: string
   }>(),
   {
-    variant: 'capsule',
+    variant: undefined,
+    dockStyle: undefined,
     contained: false,
     embedded: false,
     width: '',
   },
 )
+
+const scopedDockStyle = useDockStyle('floating')
+const effectiveVariant = computed<'capsule' | 'bar'>(() => {
+  if (props.variant) return props.variant
+  const style = props.dockStyle ?? scopedDockStyle.value
+  return style === 'flush' ? 'bar' : 'capsule'
+})
 
 const emit = defineEmits<{
   (e: 'update:modelValue', id: string): void
@@ -63,15 +73,15 @@ const {
   consumeSuppressedClick,
 } = useNavScrubGesture({
   axis: 'x',
-  getContainer: () => (props.variant === 'capsule' ? trackRef.value : barRef.value),
-  getItems: () => (props.variant === 'capsule' ? itemRefs.value : barItemRefs.value),
+  getContainer: () => (effectiveVariant.value === 'capsule' ? trackRef.value : barRef.value),
+  getItems: () => (effectiveVariant.value === 'capsule' ? itemRefs.value : barItemRefs.value),
   getActiveIndex: () => props.items.findIndex((i) => i.id === props.modelValue),
-  maxOvershoot: 12,
-  containerFollow: props.variant === 'capsule' ? { maxPrimary: 10, maxCross: 5 } : false,
+  maxOvershoot: props.variant === 'bar' || props.dockStyle === 'flush' ? 0 : 12,
+  containerFollow: props.variant === 'bar' || props.dockStyle === 'flush' ? false : { maxPrimary: 10, maxCross: 5 },
   onCommit: (idx) => {
     const item = props.items[idx]
     if (!item || item.id === props.modelValue) return
-    const list = props.variant === 'capsule' ? itemRefs.value : barItemRefs.value
+    const list = effectiveVariant.value === 'capsule' ? itemRefs.value : barItemRefs.value
     const btn = list[idx] ?? null
     if (btn) {
       indX.value = btn.offsetLeft
@@ -153,7 +163,7 @@ const hostStyle = computed(() => {
 
 function measure(enableAnim: boolean) {
   const idx = props.items.findIndex((item) => item.id === props.modelValue)
-  const list = props.variant === 'capsule' ? itemRefs.value : barItemRefs.value
+  const list = effectiveVariant.value === 'capsule' ? itemRefs.value : barItemRefs.value
   const btn = list[idx] ?? null
   if (!btn) return
   if (enableAnim && ready.value) animated.value = true
@@ -186,7 +196,7 @@ watch(
 )
 
 watch(
-  () => [props.items, props.variant, props.embedded, props.width] as const,
+  () => [props.items, effectiveVariant.value, props.embedded, props.width] as const,
   async () => {
     ready.value = false
     await nextTick()
@@ -197,7 +207,7 @@ watch(
 
 function observeContainer() {
   resizeObserver?.disconnect()
-  const el = props.variant === 'capsule' ? trackRef.value : barRef.value
+  const el = effectiveVariant.value === 'capsule' ? trackRef.value : barRef.value
   if (typeof ResizeObserver !== 'undefined' && el) {
     resizeObserver = new ResizeObserver(() => measure(false))
     resizeObserver.observe(el)
@@ -227,7 +237,7 @@ onBeforeUnmount(() => {
 <template>
   <!-- Variant 1: Floating Centered Capsule Dock (Standalone or Embedded inside VlDockSheet) -->
   <nav
-    v-if="variant === 'capsule'"
+    v-if="effectiveVariant === 'capsule'"
     class="vl-bottom-dock vl-dock-capsule-host"
     :class="{ contained, embedded, pressed: scrubPressed, dragging: scrubDragging }"
     :style="hostStyle"
@@ -326,8 +336,8 @@ onBeforeUnmount(() => {
   bottom: calc(12px + var(--vl-safe-bottom, env(safe-area-inset-bottom, 0px)));
   transform: translate3d(-50%, 0, 0);
   z-index: 30;
-  width: var(--dock-capsule-width, min(380px, calc(100% - 24px)));
-  max-width: calc(100% - 24px);
+  width: var(--dock-capsule-width, min(380px, calc(100% - 40px)));
+  max-width: calc(100% - 40px);
   user-select: none;
   pointer-events: auto;
   transition: transform 0.34s var(--ease-emphasized-decel);
@@ -384,7 +394,7 @@ onBeforeUnmount(() => {
 }
 
 .vl-dock-capsule-host.embedded .vl-dock-capsule {
-  background-color: var(--bg-chip);
+  background-color: var(--bg-elevated);
   border-color: var(--divider-hairline);
 }
 
@@ -416,13 +426,13 @@ onBeforeUnmount(() => {
 
 .vl-dock-indicator.pressed::before,
 .vl-dock-indicator.dragging::before {
-  background-color: var(--accent-primary-hover);
-  transform: scale(1.16, 1.32);
+  background-color: color-mix(in srgb, var(--accent-primary) 82%, #ffffff);
+  transform: scale(1.25, 1.25);
 }
 
 .vl-dock-capsule-host.embedded .vl-dock-indicator.pressed::before,
 .vl-dock-capsule-host.embedded .vl-dock-indicator.dragging::before {
-  transform: scale(1.1, 1.22);
+  transform: scale(1.18, 1.18);
 }
 
 .vl-dock-indicator.animated {
@@ -503,7 +513,7 @@ onBeforeUnmount(() => {
 .vl-dock-bar {
   position: relative;
   width: 100%;
-  min-height: 58px;
+  min-height: 60px;
   display: grid;
   align-items: stretch;
   background-color: var(--bg-surface);
@@ -514,6 +524,10 @@ onBeforeUnmount(() => {
   cursor: grab;
   overflow: visible;
   z-index: 30;
+}
+
+.vl-dock-bar.embedded {
+  background-color: var(--bg-elevated);
 }
 
 .vl-dock-bar.dragging {
@@ -528,12 +542,18 @@ onBeforeUnmount(() => {
 .vl-bar-glide-block {
   position: absolute;
   top: 0;
-  bottom: 0;
+  /* Never bleed the flush highlight block into the bottom home-indicator safe area */
+  bottom: var(--vl-safe-bottom, env(safe-area-inset-bottom, 0px));
   left: 0;
   background-color: transparent;
   pointer-events: none;
   z-index: 1;
   will-change: transform;
+}
+
+.vl-dock-bar.contained .vl-bar-glide-block,
+.vl-dock-bar.embedded .vl-bar-glide-block {
+  bottom: 0;
 }
 
 .vl-bar-glide-block::before {
@@ -549,10 +569,14 @@ onBeforeUnmount(() => {
     background-color 0.2s var(--ease-standard);
 }
 
+.vl-dock-bar.embedded .vl-bar-glide-block::before {
+  background-color: var(--bg-base);
+}
+
 .vl-bar-glide-block.pressed::before,
 .vl-bar-glide-block.dragging::before {
   background-color: var(--accent-primary-soft);
-  transform: scale(1.12, 1.18);
+  transform: scale(1.14, 1);
 }
 
 .vl-bar-glide-block.animated {
@@ -584,12 +608,13 @@ onBeforeUnmount(() => {
   transform-origin: center top;
   transform: scale(1, 1);
   will-change: transform;
-  transition: transform 0.26s var(--ease-standard);
+  transition: transform 0.24s var(--ease-standard);
 }
 
+/* Top accent bar thickens 3px -> 5px (1.67x) and widens slightly while dragging/pressing */
 .vl-bar-glide-line.pressed::before,
 .vl-bar-glide-line.dragging::before {
-  transform: scale(1.12, 1.45);
+  transform: scale(1.14, 1.67);
 }
 
 .vl-bar-glide-line.animated {
@@ -610,8 +635,8 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  padding: 6px 4px;
+  gap: 5px;
+  padding: 7px 4px;
   color: var(--text-muted);
   transition:
     background-color 0.14s var(--ease-decel),
@@ -638,16 +663,36 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transform: scale(1);
   transition:
-    border-radius 0.22s var(--ease-decel),
-    background-color 0.14s var(--ease-decel),
-    color 0.14s var(--ease-decel);
+    border-radius 0.24s var(--ease-decel),
+    background-color 0.16s var(--ease-decel),
+    color 0.16s var(--ease-decel),
+    transform 0.22s var(--ease-standard);
 }
 
 .vl-bar-item.active .vl-bar-icon {
   border-radius: 15px;
   background-color: var(--accent-primary);
   color: var(--accent-primary-ink);
+  animation: vl-flush-badge-pop 0.32s var(--ease-decel);
+}
+
+.vl-dock-bar.pressed .vl-bar-item.active .vl-bar-icon,
+.vl-dock-bar.dragging .vl-bar-item.active .vl-bar-icon {
+  transform: scale(1.2);
+}
+
+@keyframes vl-flush-badge-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 .vl-bar-label {

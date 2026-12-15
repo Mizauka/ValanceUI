@@ -32,12 +32,13 @@ withDefaults(
 
 <style scoped>
 .vl-statusbar {
-  height: 26px;
-  min-height: 26px;
+  min-height: calc(26px + var(--vl-safe-bottom, env(safe-area-inset-bottom, 0px)));
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-right: var(--pane-pad);
+  padding-left: var(--vl-safe-left, env(safe-area-inset-left, 0px));
+  padding-right: calc(var(--pane-pad) + var(--vl-safe-right, env(safe-area-inset-right, 0px)));
+  padding-bottom: var(--vl-safe-bottom, env(safe-area-inset-bottom, 0px));
   background-color: var(--bg-statusbar);
   color: var(--text-statusbar);
   font-size: 11px;

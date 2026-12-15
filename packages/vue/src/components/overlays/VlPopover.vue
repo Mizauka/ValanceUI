@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import VlIcon from '../icons/VlIcon.vue'
 import { useLocale } from '../../composables/useLocale'
+import { useFocusMemory } from '../../styles/motion'
 
 const { messages } = useLocale()
+const focusMem = useFocusMemory()
 
 const props = withDefaults(
   defineProps<{
@@ -24,6 +26,11 @@ const props = withDefaults(
 const open = ref(false)
 const hostRef = ref<HTMLElement | null>(null)
 let hoverTimer: ReturnType<typeof setTimeout> | null = null
+
+watch(open, (next, prev) => {
+  if (next && !prev && props.trigger === 'click') focusMem.capture()
+  else if (!next && prev && props.trigger === 'click') focusMem.restore()
+})
 
 function openMenu() {
   if (hoverTimer) clearTimeout(hoverTimer)
@@ -134,21 +141,25 @@ onBeforeUnmount(() => {
 .vl-popover-panel.pos-bottom-start {
   top: calc(100% + 6px);
   left: 0;
+  transform-origin: top left;
 }
 
 .vl-popover-panel.pos-bottom-end {
   top: calc(100% + 6px);
   right: 0;
+  transform-origin: top right;
 }
 
 .vl-popover-panel.pos-top-start {
   bottom: calc(100% + 6px);
   left: 0;
+  transform-origin: bottom left;
 }
 
 .vl-popover-panel.pos-top-end {
   bottom: calc(100% + 6px);
   right: 0;
+  transform-origin: bottom right;
 }
 
 .vl-popover-head {

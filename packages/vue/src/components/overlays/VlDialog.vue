@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount } from 'vue'
+import { computed, onMounted, onBeforeUnmount, watch, type CSSProperties } from 'vue'
 import VlIconButton from '../primitives/VlIconButton.vue'
+import VlMotionOverlay from '../primitives/VlMotionOverlay.vue'
 import { useBackHandler } from '../../composables/useBackNavigation'
 import { useLocale } from '../../composables/useLocale'
+import { useFocusMemory } from '../../styles/motion'
+import type { VlSourceRect } from './VlPushPage.vue'
 
 const { messages } = useLocale()
 
@@ -15,12 +18,18 @@ const props = withDefaults(
     width?: string
     contained?: boolean
     closeOnBackdrop?: boolean
+    showCloseButton?: boolean
+    sourceRect?: VlSourceRect | null
+    backProgress?: number
   }>(),
   {
     tone: 'primary',
     width: '440px',
     contained: false,
     closeOnBackdrop: true,
+    showCloseButton: true,
+    sourceRect: null,
+    backProgress: 0,
   },
 )
 
@@ -30,6 +39,27 @@ const emit = defineEmits<{
 }>()
 
 const isClient = typeof window !== 'undefined'
+const focusMem = useFocusMemory()
+
+watch(
+  () => props.open,
+  (isOpen, prev) => {
+    if (isOpen && !prev) focusMem.capture()
+    else if (!isOpen && prev) focusMem.restore()
+  },
+)
+
+const cardStyle = computed<CSSProperties>(() => {
+  const style: CSSProperties = {
+    width: `min(100%, ${props.width})`,
+  }
+  if (props.backProgress > 0.001) {
+    const p = Math.max(0, Math.min(1, props.backProgress))
+    style.transform = `scale(${(1 - 0.08 * p).toFixed(4)})`
+    style.opacity = `${(1 - 0.25 * p).toFixed(3)}`
+  }
+  return style
+})
 
 function close() {
   emit('update:open', false)
@@ -69,37 +99,40 @@ onBeforeUnmount(() => {
       >
       <section
         class="vl-dialog-card shape-rect"
-        :class="`t-${tone}`"
-        :style="{ width: `min(100%, ${width})` }"
+        :class="[`t-${tone}`, { 'from-source': Boolean(sourceRect) }]"
+        :style="cardStyle"
         role="dialog"
         aria-modal="true"
         :aria-label="title"
       >
-        <div class="vl-dialog-top-bar shape-rect" />
+        <VlMotionOverlay class="vl-dialog-inner">
+          <div class="vl-dialog-top-bar shape-rect" />
 
-        <header class="vl-dialog-head">
-          <div class="vl-dialog-titles">
-            <h3 class="vl-dialog-title">{{ title }}</h3>
-            <p v-if="description" class="vl-dialog-desc">{{ description }}</p>
+          <header class="vl-dialog-head">
+            <div class="vl-dialog-titles">
+              <h3 class="vl-dialog-title">{{ title }}</h3>
+              <p v-if="description" class="vl-dialog-desc">{{ description }}</p>
+            </div>
+            <VlIconButton
+              v-if="showCloseButton"
+              icon="close"
+              size="sm"
+              morph-on-hover
+              :title="messages.common.close"
+              :aria-label="messages.common.close"
+              class="vl-dialog-close"
+              @click="close"
+            />
+          </header>
+
+          <div v-if="$slots.default" class="vl-dialog-body">
+            <slot />
           </div>
-          <VlIconButton
-            icon="close"
-            size="sm"
-            morph-on-hover
-            :title="messages.common.close"
-            :aria-label="messages.common.close"
-            class="vl-dialog-close"
-            @click="close"
-          />
-        </header>
 
-        <div v-if="$slots.default" class="vl-dialog-body">
-          <slot />
-        </div>
-
-        <footer v-if="$slots.footer" class="vl-dialog-foot">
-          <slot name="footer" />
-        </footer>
+          <footer v-if="$slots.footer" class="vl-dialog-foot">
+            <slot name="footer" />
+          </footer>
+        </VlMotionOverlay>
       </section>
     </div>
   </Transition>
@@ -186,30 +219,28 @@ onBeforeUnmount(() => {
   line-height: 1.5;
 }
 
+.vl-dialog-inner {
+  display: flex;
+  flex-direction: column;
+}
+
+.vl-dialog-card.from-source {
+  animation: vl-dialog-continuity 0.28s var(--ease-emphasized-decel);
+}
+
+@keyframes vl-dialog-continuity {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .vl-dialog-close {
-  width: 26px;
-  height: 26px;
-  border-radius: 0px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--bg-chip);
-  color: var(--text-secondary);
   flex-shrink: 0;
-  transition:
-    border-radius 0.22s var(--ease-decel),
-    background-color 0.14s var(--ease-decel),
-    color 0.14s var(--ease-decel);
-}
-
-.vl-dialog-close:hover {
-  border-radius: 13px;
-  background-color: var(--accent-primary);
-  color: var(--accent-primary-ink);
-}
-
-.vl-dialog-close:active {
-  border-radius: 13px;
 }
 
 .vl-dialog-body {

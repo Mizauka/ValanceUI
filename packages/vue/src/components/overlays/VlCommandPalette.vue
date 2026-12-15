@@ -5,8 +5,10 @@ import type { IconName } from '../icons/iconRegistry'
 import VlScrollArea from '../layout/VlScrollArea.vue'
 import { useBackHandler } from '../../composables/useBackNavigation'
 import { useLocale } from '../../composables/useLocale'
+import { useFocusMemory } from '../../styles/motion'
 
 const { messages } = useLocale()
+const focusMem = useFocusMemory()
 
 export interface CommandPaletteItem {
   id: string
@@ -112,11 +114,14 @@ const filteredItems = computed(() => {
 
 watch(
   () => props.open,
-  (isOpen) => {
+  (isOpen, prev) => {
     if (isOpen) {
+      if (!prev) focusMem.capture()
       query.value = ''
       activeIndex.value = 0
       nextTick(() => inputRef.value?.focus())
+    } else if (prev) {
+      focusMem.restore()
     }
   },
 )

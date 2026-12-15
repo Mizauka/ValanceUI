@@ -76,6 +76,31 @@ if (typeof document !== 'undefined' && typeof window !== 'undefined') {
   )
 }
 
+// ─── Motion & Spring Physics ─────────────────────────────────────────
+export {
+  VL_MOTION,
+  prefersReducedMotion,
+  isDesktopViewport,
+  scaledDuration,
+  VlFocusMemory,
+  useFocusMemory,
+} from './styles/motion'
+
+export {
+  VL_SPRINGS,
+  VlSpring,
+  resolveSpringSpec,
+  vlRubberBand,
+  vlOvershootOf,
+  vlSaturate,
+  vlSheetProjectionTime,
+  vlSheetSettleTolerance,
+  vlLaunchSheetSpring,
+  type VlSpringSpec,
+  type VlSpringResolved,
+  type VlSpringListener,
+} from './styles/vlSpring'
+
 // ─── Icons ───────────────────────────────────────────────────────────
 import VlIcon from './components/icons/VlIcon.vue'
 import {
@@ -103,15 +128,31 @@ export {
 
 // ─── Primitives & Expressive Shapes ──────────────────────────────────
 import VlButton from './components/primitives/VlButton.vue'
-import VlIconButton from './components/primitives/VlIconButton.vue'
+import VlIconButton, { type VlHitPadding } from './components/primitives/VlIconButton.vue'
 import VlBadge from './components/primitives/VlBadge.vue'
 import VlTag from './components/primitives/VlTag.vue'
 import VlDivider from './components/primitives/VlDivider.vue'
 import VlAvatar from './components/primitives/VlAvatar.vue'
 import VlKbd from './components/primitives/VlKbd.vue'
 import VlShape from './components/primitives/VlShape.vue'
+import VlMotionOverlay from './components/primitives/VlMotionOverlay.vue'
+import VlElasticPress from './components/primitives/VlElasticPress.vue'
+import VlFocusable from './components/primitives/VlFocusable.vue'
 
-export { VlButton, VlIconButton, VlBadge, VlTag, VlDivider, VlAvatar, VlKbd, VlShape }
+export {
+  VlButton,
+  VlIconButton,
+  VlBadge,
+  VlTag,
+  VlDivider,
+  VlAvatar,
+  VlKbd,
+  VlShape,
+  VlMotionOverlay,
+  VlElasticPress,
+  VlFocusable,
+}
+export type { VlHitPadding }
 
 export {
   M3_EXPRESSIVE_SHAPES,
@@ -172,12 +213,20 @@ export {
   MONET_HARMONY_OPTIONS,
   generateMonetPalette,
   pickHarmoniousSecondaryHue,
+  withSecondaryStrategy,
+  resolveSurfaceModeOverrides,
+  vlPressBrighten,
   getPaletteById,
   resolvePaletteTokens,
+  normalizeHex,
+  pickInkForBackground,
+  hexToRgb,
+  rgbToHex,
   hexToHsl,
   hslToHex,
   relativeLuminance,
   contrastRatio,
+  type SurfaceMode,
   type PaletteGroup,
   type MonetHarmonyMode,
   type MonetHarmonyOption,
@@ -204,6 +253,10 @@ import VlPagination from './components/navigation/VlPagination.vue'
 import VlStatusBar from './components/navigation/VlStatusBar.vue'
 import VlSteps, { type StepItem } from './components/navigation/VlSteps.vue'
 import VlBackTop from './components/navigation/VlBackTop.vue'
+import VlWindowControls from './components/navigation/VlWindowControls.vue'
+import VlCollapsibleMobileBar from './components/navigation/VlCollapsibleMobileBar.vue'
+import VlBlurredEdgeScrim from './components/navigation/VlBlurredEdgeScrim.vue'
+import VlTitleToggleButton from './components/navigation/VlTitleToggleButton.vue'
 
 export {
   VlTitleBar,
@@ -218,6 +271,10 @@ export {
   VlStatusBar,
   VlSteps,
   VlBackTop,
+  VlWindowControls,
+  VlCollapsibleMobileBar,
+  VlBlurredEdgeScrim,
+  VlTitleToggleButton,
 }
 export type {
   ActivityBarItem,
@@ -233,7 +290,7 @@ export type {
   StepItem,
 }
 
-// ─── Layout ──────────────────────────────────────────────────────────
+// ─── Layout, Transitions, Masonry & Flat Blocks ──────────────────────
 import VlScrollArea from './components/layout/VlScrollArea.vue'
 import VlSplitPane from './components/layout/VlSplitPane.vue'
 import VlPushDrawer from './components/layout/VlPushDrawer.vue'
@@ -243,6 +300,42 @@ import VlAccordion from './components/layout/VlAccordion.vue'
 import VlWorkbenchShell from './components/layout/VlWorkbenchShell.vue'
 import VlPullRefresh from './components/layout/VlPullRefresh.vue'
 import VlSnapPager from './components/layout/VlSnapPager.vue'
+import VlCollapse from './components/layout/VlCollapse.vue'
+import VlTransitionSwitcher, {
+  type VlTransitionVariant,
+} from './components/layout/VlTransitionSwitcher.vue'
+import VlFlipListScope, {
+  VL_FLIP_SCOPE_KEY,
+  type VlFlipScopeContext,
+} from './components/layout/VlFlipListScope.vue'
+import VlFlipListTile from './components/layout/VlFlipListTile.vue'
+import VlGestureIgnoreZone from './components/layout/VlGestureIgnoreZone.vue'
+import VlHeaderDragIgnoreZone from './components/layout/VlHeaderDragIgnoreZone.vue'
+import VlMasonryGrid, {
+  VL_MASONRY_KEY,
+  type VlMasonryItemEntry,
+  type VlMasonryGridContext,
+} from './components/layout/VlMasonryGrid.vue'
+import VlMasonryItem from './components/layout/VlMasonryItem.vue'
+import VlDashboardCardFrame from './components/layout/VlDashboardCardFrame.vue'
+import VlEmptyCardPlaceholder from './components/layout/VlEmptyCardPlaceholder.vue'
+import VlDashboardEditBar from './components/layout/VlDashboardEditBar.vue'
+import VlEditableDashboardTile from './components/layout/VlEditableDashboardTile.vue'
+import VlPanelHeader from './components/layout/VlPanelHeader.vue'
+import VlSectionHeader from './components/layout/VlSectionHeader.vue'
+import VlSubHeader from './components/layout/VlSubHeader.vue'
+import VlSectionDivider from './components/layout/VlSectionDivider.vue'
+import VlWorkspaceHeader from './components/layout/VlWorkspaceHeader.vue'
+import VlGroupSectionBar from './components/layout/VlGroupSectionBar.vue'
+import VlContextBar from './components/layout/VlContextBar.vue'
+import VlFieldLabel from './components/layout/VlFieldLabel.vue'
+import VlPillBadge from './components/layout/VlPillBadge.vue'
+import VlSeverityDots from './components/layout/VlSeverityDots.vue'
+import VlTimelineDateRow from './components/layout/VlTimelineDateRow.vue'
+import VlTimelineEntryRow from './components/layout/VlTimelineEntryRow.vue'
+import VlFolderRow from './components/layout/VlFolderRow.vue'
+import VlFolderSection from './components/layout/VlFolderSection.vue'
+import VlTreeFileRow from './components/layout/VlTreeFileRow.vue'
 
 export {
   VlScrollArea,
@@ -254,6 +347,41 @@ export {
   VlPullRefresh,
   VlWorkbenchShell,
   VlSnapPager,
+  VlCollapse,
+  VlTransitionSwitcher,
+  VlFlipListScope,
+  VL_FLIP_SCOPE_KEY,
+  VlFlipListTile,
+  VlGestureIgnoreZone,
+  VlHeaderDragIgnoreZone,
+  VlMasonryGrid,
+  VL_MASONRY_KEY,
+  VlMasonryItem,
+  VlDashboardCardFrame,
+  VlEmptyCardPlaceholder,
+  VlDashboardEditBar,
+  VlEditableDashboardTile,
+  VlPanelHeader,
+  VlSectionHeader,
+  VlSubHeader,
+  VlSectionDivider,
+  VlWorkspaceHeader,
+  VlGroupSectionBar,
+  VlContextBar,
+  VlFieldLabel,
+  VlPillBadge,
+  VlSeverityDots,
+  VlTimelineDateRow,
+  VlTimelineEntryRow,
+  VlFolderRow,
+  VlFolderSection,
+  VlTreeFileRow,
+}
+export type {
+  VlTransitionVariant,
+  VlFlipScopeContext,
+  VlMasonryItemEntry,
+  VlMasonryGridContext,
 }
 
 // ─── Overlays & Feedback ─────────────────────────────────────────────
@@ -270,6 +398,15 @@ import VlPopover from './components/overlays/VlPopover.vue'
 import VlPopconfirm from './components/overlays/VlPopconfirm.vue'
 import VlContextMenu from './components/overlays/VlContextMenu.vue'
 import VlCommandPalette, { type CommandPaletteItem } from './components/overlays/VlCommandPalette.vue'
+import VlPushPage, { type VlSourceRect } from './components/overlays/VlPushPage.vue'
+import VlPushPageDelayedContent from './components/overlays/VlPushPageDelayedContent.vue'
+export {
+  VL_DOCK_METRICS,
+  vlConcentricFloatingTopRadius,
+  provideDockStyle,
+  useDockStyle,
+  type VlDockStyle,
+} from './components/overlays/vlDockSheetMetrics'
 
 export {
   VlDockSheet,
@@ -282,10 +419,18 @@ export {
   VlPopconfirm,
   VlContextMenu,
   VlCommandPalette,
+  VlPushPage,
+  VlPushPageDelayedContent,
 }
-export type { DockSheetDetent, DockSheetMorphState, DropdownItem, CommandPaletteItem }
+export type {
+  DockSheetDetent,
+  DockSheetMorphState,
+  DropdownItem,
+  CommandPaletteItem,
+  VlSourceRect,
+}
 
-// ─── Data Display & Charts ───────────────────────────────────────────
+// ─── Data Display ────────────────────────────────────────────────────
 import VlProgress from './components/data/VlProgress.vue'
 import VlAlert from './components/data/VlAlert.vue'
 import VlEmptyState from './components/data/VlEmptyState.vue'
@@ -303,6 +448,13 @@ import VlTimeline, {
   type TimelineItem,
   type TimelineGroup,
 } from './components/data/VlTimeline.vue'
+import VlAnimatedRowRemoval from './components/data/VlAnimatedRowRemoval.vue'
+import VlDayTimelineGroup, {
+  type VlDayTimelineEntry,
+} from './components/data/VlDayTimelineGroup.vue'
+import VlMetricGrid from './components/data/VlMetricGrid.vue'
+import VlStripeMetricTile from './components/data/VlStripeMetricTile.vue'
+import VlCalloutBanner from './components/data/VlCalloutBanner.vue'
 
 export {
   VlProgress,
@@ -314,6 +466,11 @@ export {
   VlColorSwatch,
   VlLineChart,
   VlTimeline,
+  VlAnimatedRowRemoval,
+  VlDayTimelineGroup,
+  VlMetricGrid,
+  VlStripeMetricTile,
+  VlCalloutBanner,
 }
 export type {
   TableColumn,
@@ -323,18 +480,105 @@ export type {
   ChartReferenceLine,
   TimelineItem,
   TimelineGroup,
+  VlDayTimelineEntry,
 }
+
+// ─── Modular Charts & Quadrant Canvas ────────────────────────────────
+import VlChartCompactHeader from './components/charts/VlChartCompactHeader.vue'
+import VlChartToolbarBar from './components/charts/VlChartToolbarBar.vue'
+import VlChartInteractiveStage from './components/charts/VlChartInteractiveStage.vue'
+import VlChartOverviewScrubber from './components/charts/VlChartOverviewScrubber.vue'
+import VlChartHoverCrosshair, {
+  type VlChartHoverDot,
+} from './components/charts/VlChartHoverCrosshair.vue'
+import VlChartTooltipShell from './components/charts/VlChartTooltipShell.vue'
+import VlChartTooltipDot from './components/charts/VlChartTooltipDot.vue'
+import VlQuadrantCanvas from './components/charts/VlQuadrantCanvas.vue'
+
+export {
+  VlChartCompactHeader,
+  VlChartToolbarBar,
+  VlChartInteractiveStage,
+  VlChartOverviewScrubber,
+  VlChartHoverCrosshair,
+  VlChartTooltipShell,
+  VlChartTooltipDot,
+  VlQuadrantCanvas,
+}
+export type { VlChartHoverDot }
+
+export {
+  vlBuildTimeAxisTicks,
+  vlDecimateVisibleIndices,
+  vlNiceCeil,
+  vlArrayMax,
+  vlFormatChartValue,
+  type VlTimeTick,
+} from './components/charts/vlChartMath'
+
+export {
+  VL_CHART_FONT_FAMILY,
+  createVlChartStageMetrics,
+  vlSetupHiDpiCanvas,
+  vlResolveCssVar,
+  vlDrawChartText,
+  vlDrawDashedLine,
+  vlDrawDashedPath,
+  vlBuildChartLinePoints,
+  vlStrokeChartLine,
+  vlDrawChartTimeAxisTicks,
+  vlDrawChartNowLine,
+  vlDrawChartNowPill,
+  vlChartXToTimeH,
+  vlComputeWheelZoomRange,
+  type VlChartStageMetrics,
+} from './components/charts/vlChartCanvasUtils'
+
+export {
+  ZERO_QUADRANT_METRICS,
+  clampQuadrantPoint,
+  quadrantDistance,
+  classifyVlQuadrantZone,
+  resampleQuadrantStroke,
+  computeVlQuadrantMetrics,
+  vlQuadrantColor,
+  type VlQuadrantPoint,
+  type VlQuadrantStroke,
+  type VlQuadrantZone,
+  type VlQuadrantMetrics,
+  type VlQuadrantTrajectoryNode,
+  type VlQuadrantLabels,
+  type VlQuadrantPalette,
+} from './components/charts/vlQuadrantMath'
 
 // ─── Composables ─────────────────────────────────────────────────────
 export {
   useThemeMode,
   configureThemeMode,
   createThemeInitScript,
+  runRipple,
   type ThemePreference,
   type ResolvedTheme,
   type AccentScheme,
   type ThemeModeOptions,
 } from './composables/useThemeMode'
+
+export {
+  provideMotionOverlay,
+  useMotionOverlay,
+  type VlMotionOverlayContext,
+} from './composables/useMotionOverlay'
+
+export {
+  useElasticPress,
+  type VlElasticMotion,
+  type UseElasticPressOptions,
+} from './composables/useElasticPress'
+
+export {
+  useExpandableHeader,
+  type ExpandableHeaderController,
+} from './composables/useExpandableHeader'
 
 export { useSplitResize, type SplitResizeOptions } from './composables/useSplitResize'
 
@@ -357,7 +601,12 @@ export {
   type ViewportTierOptions,
 } from './composables/useViewportTier'
 
-export { useToast, type ToastTone, type ToastMessage } from './composables/useToast'
+export {
+  useToast,
+  type ToastTone,
+  type ToastMessage,
+  type ToastActionOptions,
+} from './composables/useToast'
 
 export {
   useBackNavigation,
@@ -401,6 +650,9 @@ const components = {
   VlAvatar,
   VlKbd,
   VlShape,
+  VlMotionOverlay,
+  VlElasticPress,
+  VlFocusable,
   VlInput,
   VlTextarea,
   VlSelect,
@@ -429,6 +681,10 @@ const components = {
   VlStatusBar,
   VlSteps,
   VlBackTop,
+  VlWindowControls,
+  VlCollapsibleMobileBar,
+  VlBlurredEdgeScrim,
+  VlTitleToggleButton,
   VlScrollArea,
   VlSplitPane,
   VlPushDrawer,
@@ -438,6 +694,33 @@ const components = {
   VlPullRefresh,
   VlWorkbenchShell,
   VlSnapPager,
+  VlCollapse,
+  VlTransitionSwitcher,
+  VlFlipListScope,
+  VlFlipListTile,
+  VlGestureIgnoreZone,
+  VlHeaderDragIgnoreZone,
+  VlMasonryGrid,
+  VlMasonryItem,
+  VlDashboardCardFrame,
+  VlEmptyCardPlaceholder,
+  VlDashboardEditBar,
+  VlEditableDashboardTile,
+  VlPanelHeader,
+  VlSectionHeader,
+  VlSubHeader,
+  VlSectionDivider,
+  VlWorkspaceHeader,
+  VlGroupSectionBar,
+  VlContextBar,
+  VlFieldLabel,
+  VlPillBadge,
+  VlSeverityDots,
+  VlTimelineDateRow,
+  VlTimelineEntryRow,
+  VlFolderRow,
+  VlFolderSection,
+  VlTreeFileRow,
   VlDockSheet,
   VlSheet,
   VlDialog,
@@ -448,6 +731,8 @@ const components = {
   VlPopconfirm,
   VlContextMenu,
   VlCommandPalette,
+  VlPushPage,
+  VlPushPageDelayedContent,
   VlProgress,
   VlAlert,
   VlEmptyState,
@@ -457,6 +742,19 @@ const components = {
   VlColorSwatch,
   VlLineChart,
   VlTimeline,
+  VlAnimatedRowRemoval,
+  VlDayTimelineGroup,
+  VlMetricGrid,
+  VlStripeMetricTile,
+  VlCalloutBanner,
+  VlChartCompactHeader,
+  VlChartToolbarBar,
+  VlChartInteractiveStage,
+  VlChartOverviewScrubber,
+  VlChartHoverCrosshair,
+  VlChartTooltipShell,
+  VlChartTooltipDot,
+  VlQuadrantCanvas,
 }
 
 export const ValanceUI: Plugin = {

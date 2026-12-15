@@ -28,6 +28,7 @@ import {
   VlIconButton,
   VlTag,
   VlAvatar,
+  VlSwitch,
   VlWindowControls,
   useExpandableHeader,
   VlCollapsibleMobileBar,
@@ -121,6 +122,81 @@ describe('Flutter v0.5 parity — Motion, Springs & Color Engine', () => {
     expect(seen).toContain(42)
     unsub()
     spring.dispose()
+  })
+
+  it('never starves active rAF frames when VlSpring.springTo is retargeted rapidly during drag', () => {
+    const queued: FrameRequestCallback[] = []
+    let nextRafId = 1
+    let cancelled = 0
+    const origRaf = globalThis.requestAnimationFrame
+    const origCancel = globalThis.cancelAnimationFrame
+    globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+      queued.push(cb)
+      return nextRafId++
+    }) as typeof requestAnimationFrame
+    globalThis.cancelAnimationFrame = (() => {
+      cancelled++
+    }) as typeof cancelAnimationFrame
+
+    try {
+      const s = new VlSpring(0, { rest: 1e-3 })
+      s.springTo(10, { duration: 90, bounce: 0 })
+      const initialRafCount = queued.length
+      // Simulate high-polling-rate 1000Hz pointermove retargeting before the next VSync
+      s.springTo(20, { duration: 90, bounce: 0 })
+      s.springTo(30, { duration: 90, bounce: 0 })
+      s.springTo(40, { duration: 90, bounce: 0 })
+      expect(cancelled).toBe(0)
+      expect(queued.length).toBe(initialRafCount)
+
+      // First VSync tick must advance immediately (no 0ms stall!)
+      const frame1 = queued.shift()!
+      frame1(16.667)
+      expect(s.value).toBeGreaterThan(0)
+      const vAfterFrame1 = s.value
+
+      // Retarget again mid-flight, then step frame 2 -> must continue advancing cleanly
+      s.springTo(60, { duration: 90, bounce: 0 })
+      const frame2 = queued.shift()!
+      frame2(33.334)
+      expect(s.value).toBeGreaterThan(vAfterFrame1)
+      s.dispose()
+    } finally {
+      globalThis.requestAnimationFrame = origRaf
+      globalThis.cancelAnimationFrame = origCancel
+    }
+  })
+
+  it('reproduces Flutter VlSwitch geometry, dynamic border, thumb growth, and drag toggle', async () => {
+    const sw = mount(VlSwitch, {
+      props: { modelValue: false, size: 'sm', label: 'Physics Switch' },
+    })
+    const track = sw.find('.vl-switch-track')
+    const trackBg = sw.find('.vl-switch-track-bg')
+    const thumb = sw.find('.vl-switch-thumb')
+
+    expect(track.classes()).toContain('sz-sm')
+    expect(trackBg.exists()).toBe(true)
+    // OFF state: 1px border & 12px resting diameter (12 / 16 = 0.75 scale)
+    expect(trackBg.attributes('style')).toMatch(/border-width:\s*1(?:\.00)?px/)
+    expect(thumb.attributes('style')).toContain('scale(0.7500)')
+
+    await sw.setProps({ modelValue: true })
+    await sw.vm.$nextTick()
+    // ON state (after deterministic snap/settle when toggled via prop or click)
+    const swOn = mount(VlSwitch, {
+      props: { modelValue: true, size: 'md', label: 'Large Switch' },
+    })
+    expect(swOn.find('.vl-switch-track').classes()).toContain('sz-md')
+    expect(swOn.find('.vl-switch-track-bg').attributes('style')).toMatch(/border-width:\s*3(?:\.00)?px/)
+    expect(swOn.find('.vl-switch-thumb').attributes('style')).toContain('scale(1.0000)')
+
+    // Drag across track commits toggle cleanly (OFF -> ON)
+    const swDrag = mount(VlSwitch, { props: { modelValue: false, size: 'sm' } })
+    await swDrag.find('.vl-switch-track').trigger('pointerdown', { clientX: 10, clientY: 12, pointerId: 9, button: 0, pointerType: 'mouse' })
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 35, clientY: 12, pointerId: 9, pointerType: 'mouse' }))
+    window.dispatchEvent(new PointerEvent('pointerup', { clientX: 35, clientY: 12, pointerId: 9, pointerType: 'mouse' }))
+    expect(swDrag.emitted('update:modelValue')?.[0]).toEqual([true])
   })
 
   it('scales durations for desktop/keyboard/reduced motion and preserves focus via VlFocusMemory', () => {

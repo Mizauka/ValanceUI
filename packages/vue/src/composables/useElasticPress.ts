@@ -1,6 +1,12 @@
 import { computed, onBeforeUnmount, ref, toValue, type CSSProperties, type MaybeRefOrGetter, type Ref } from 'vue'
 import { prefersReducedMotion } from '../styles/motion'
-import { VlSpring, vlRubberBand, type VlSpringSpec } from '../styles/vlSpring'
+import {
+  VlSpring,
+  cancelSpringBatch,
+  scheduleSpringBatch,
+  vlRubberBand,
+  type VlSpringSpec,
+} from '../styles/vlSpring'
 
 export interface VlElasticMotion {
   offsetX: number
@@ -35,6 +41,9 @@ function clamp(v: number, min: number, max: number): number {
  * Flutter's `VlElasticPress` (press 280ms/0.22, track 90ms/0, release 380ms/0.28,
  * axis-aligned 2D rubber-band resistance with zero tilt/shear, scroll isolation,
  * Reduced Motion fallback, and scoped z-index promotion).
+ *
+ * Drives `el.style.transform` directly inside the shared VSync batch flush so
+ * 60/120/240Hz dragging produces ZERO Vue VDOM re-renders per frame.
  */
 export function useElasticPress(
   elRef: Ref<HTMLElement | null>,
@@ -44,7 +53,6 @@ export function useElasticPress(
   const scale = ref(1)
   const offsetX = ref(0)
   const offsetY = ref(0)
-  const activeZ = ref<number | null>(null)
   const hasActiveMotion = ref(false)
 
   let activePointerId: number | null = null
@@ -56,6 +64,8 @@ export function useElasticPress(
   let dragAccepted = false
   let holdReady = false
   let holdTimer: ReturnType<typeof setTimeout> | null = null
+  let currentZ: number | null = null
+  let domApplied = false
 
   const getEnabled = () => toValue(options.enabled) ?? true
   const getMaxPull = () => toValue(options.maxPull) ?? 12
@@ -75,37 +85,84 @@ export function useElasticPress(
     return clamp(getMaxPull(), 4, Math.max(8, shortest * 0.42))
   }
 
-  function updateFromSprings(): void {
+  function clearDomTransform(): void {
+    const el = elRef.value
+    if (!el || !domApplied) return
+    el.style.transform = ''
+    el.style.willChange = ''
+    if (getElevateWhileActive()) {
+      el.style.zIndex = ''
+      el.style.position = ''
+    }
+    domApplied = false
+  }
+
+  function flushMotionFrame(): void {
     const s = swellSpring.value
     const tx = followXSpring.value
     const ty = followYSpring.value
     const nextScale = clamp(1 + resolvedMaxSwell() * s, 0.92, 1.32)
-    scale.value = nextScale
-    offsetX.value = tx
-    offsetY.value = ty
     const active =
       activePointerId !== null ||
       Math.abs(s) >= 1e-4 ||
       Math.abs(tx) >= 0.05 ||
       Math.abs(ty) >= 0.05
-    hasActiveMotion.value = active
-    if (!active) {
-      activeZ.value = null
+
+    const el = elRef.value
+    if (el && getEnabled() && getApplyTransform() && !prefersReducedMotion()) {
+      if (active) {
+        el.style.transformOrigin = getTransformAlignment()
+        el.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${nextScale.toFixed(4)})`
+        if (!domApplied) {
+          el.style.willChange = 'transform'
+          if (getElevateWhileActive() && currentZ !== null) {
+            el.style.position = 'relative'
+            el.style.zIndex = String(currentZ)
+          }
+          domApplied = true
+        } else if (getElevateWhileActive() && currentZ !== null) {
+          el.style.zIndex = String(currentZ)
+        }
+      } else {
+        currentZ = null
+        clearDomTransform()
+      }
+    } else if (!active) {
+      currentZ = null
+      clearDomTransform()
     }
-    options.onMotionChanged?.({
-      offsetX: tx,
-      offsetY: ty,
-      scale: nextScale,
-      pressed: activePointerId !== null,
-    })
+
+    if (hasActiveMotion.value !== active) {
+      hasActiveMotion.value = active
+    }
+
+    if (options.onMotionChanged) {
+      scale.value = nextScale
+      offsetX.value = tx
+      offsetY.value = ty
+      options.onMotionChanged({
+        offsetX: tx,
+        offsetY: ty,
+        scale: nextScale,
+        pressed: activePointerId !== null,
+      })
+    } else if (!active) {
+      scale.value = 1
+      offsetX.value = 0
+      offsetY.value = 0
+    }
+  }
+
+  function requestFrameFlush(): void {
+    scheduleSpringBatch(flushMotionFrame)
   }
 
   const swellSpring = new VlSpring(0, { rest: 1e-3 })
   const followXSpring = new VlSpring(0, { rest: 0.12 })
   const followYSpring = new VlSpring(0, { rest: 0.12 })
-  swellSpring.subscribe(updateFromSprings)
-  followXSpring.subscribe(updateFromSprings)
-  followYSpring.subscribe(updateFromSprings)
+  swellSpring.subscribe(requestFrameFlush)
+  followXSpring.subscribe(requestFrameFlush)
+  followYSpring.subscribe(requestFrameFlush)
 
   function clearHoldTimer(): void {
     if (holdTimer !== null) {
@@ -136,13 +193,13 @@ export function useElasticPress(
       swellSpring.jumpTo(0)
       followXSpring.jumpTo(0)
       followYSpring.jumpTo(0)
-      updateFromSprings()
+      flushMotionFrame()
       return
     }
     swellSpring.springTo(0, RELEASE_SPRING)
     followXSpring.springTo(0, RELEASE_SPRING)
     followYSpring.springTo(0, RELEASE_SPRING)
-    updateFromSprings()
+    requestFrameFlush()
   }
 
   function onWindowScroll(): void {
@@ -160,7 +217,10 @@ export function useElasticPress(
 
     if (getCaptureDrag() && !dragAccepted) {
       if (pointerType === 'mouse' || pointerType === 'pen') {
-        if (dist >= 2) dragAccepted = true
+        if (dist >= 2) {
+          dragAccepted = true
+          window.getSelection?.()?.removeAllRanges()
+        }
       } else if (holdReady && dist >= 4) {
         dragAccepted = true
       }
@@ -213,7 +273,7 @@ export function useElasticPress(
     }
 
     if (prefersReducedMotion()) {
-      updateFromSprings()
+      flushMotionFrame()
       return
     }
 
@@ -225,34 +285,29 @@ export function useElasticPress(
     }
 
     if (getElevateWhileActive() && options.promoteZ) {
-      activeZ.value = options.promoteZ()
+      currentZ = options.promoteZ()
     }
 
     swellSpring.springTo(1, PRESS_SPRING)
-    updateFromSprings()
+    flushMotionFrame()
   }
 
+  // Only bind static transformOrigin via Vue `:style` so imperative GPU
+  // `el.style.transform` writes are NEVER clobbered or VDOM-diffed at 120fps.
   const elasticStyle = computed<CSSProperties>(() => {
     if (!getEnabled() || !getApplyTransform() || prefersReducedMotion()) {
       return {}
     }
-    const style: CSSProperties = {
+    return {
       transformOrigin: getTransformAlignment(),
     }
-    if (hasActiveMotion.value) {
-      style.transform = `translate3d(${offsetX.value.toFixed(2)}px, ${offsetY.value.toFixed(2)}px, 0) scale(${scale.value.toFixed(4)})`
-      style.willChange = 'transform'
-      if (getElevateWhileActive() && activeZ.value !== null) {
-        style.position = 'relative'
-        style.zIndex = activeZ.value
-      }
-    }
-    return style
   })
 
   onBeforeUnmount(() => {
     clearHoldTimer()
     detachWindowListeners()
+    cancelSpringBatch(flushMotionFrame)
+    clearDomTransform()
     swellSpring.dispose()
     followXSpring.dispose()
     followYSpring.dispose()

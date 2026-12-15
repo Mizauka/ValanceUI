@@ -83,7 +83,18 @@ let bodyLockedAsInnerScroll = false
 let dismissFromOffset: { axis: 'X' | 'Y'; px: number } | null = null
 let activeAnimCleanup: (() => void) | null = null
 let settleRafId: number | null = null
+let moveRafId: number | null = null
+let lastMoveApplyMs = 0
+let pendingClientX = 0
+let pendingClientY = 0
 let spacerTimer: number | null = null
+
+function cancelMoveRaf() {
+  if (moveRafId !== null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(moveRafId)
+    moveRafId = null
+  }
+}
 
 const isExpandableBottom = computed(() => props.expandable && props.placement === 'bottom')
 const halfPx = computed(() => Math.round(hostViewportHeight.value * props.halfRatio))
@@ -513,10 +524,12 @@ function settleExpandableVerticalDrag() {
 
 function onHandlePointerDown(e: PointerEvent) {
   if (e.button !== 0 || typeof window === 'undefined') return
+  cancelMoveRaf()
   cancelSettleRaf()
   cancelSpacerTimer()
   syncViewportHeight()
   isDragging.value = true
+  lastMoveApplyMs = 0
   dragStartX = e.clientX
   dragStartY = e.clientY
   dragLastX = e.clientX
@@ -537,31 +550,54 @@ function onHandlePointerDown(e: PointerEvent) {
   window.addEventListener('pointercancel', onHandlePointerUp)
 }
 
-function onHandlePointerMove(e: PointerEvent) {
-  if (!isDragging.value) return
-  if (e.cancelable) e.preventDefault()
-  const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
-  const dt = Math.max(1, now - dragLastTime)
+function applyHandleMove(clientX: number, clientY: number) {
   if (props.placement === 'bottom') {
-    const rawDy = e.clientY - dragStartY
-    dragVelocityY = (e.clientY - dragLastY) / dt
+    const rawDy = clientY - dragStartY
     if (isExpandableBottom.value) {
       applyExpandableVerticalDrag(rawDy)
     } else {
       dragOffsetY.value = Math.max(0, rawDy)
     }
   } else if (props.placement === 'left') {
-    const dx = Math.min(0, e.clientX - dragStartX)
-    dragVelocityX = (e.clientX - dragLastX) / dt
-    dragOffsetX.value = dx
+    dragOffsetX.value = Math.min(0, clientX - dragStartX)
   } else {
-    const dx = Math.max(0, e.clientX - dragStartX)
+    dragOffsetX.value = Math.max(0, clientX - dragStartX)
+  }
+}
+
+function onHandlePointerMove(e: PointerEvent) {
+  if (!isDragging.value) return
+  if (e.cancelable) e.preventDefault()
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
+  const dt = Math.max(1, now - dragLastTime)
+  if (props.placement === 'bottom') {
+    dragVelocityY = (e.clientY - dragLastY) / dt
+  } else {
     dragVelocityX = (e.clientX - dragLastX) / dt
-    dragOffsetX.value = dx
   }
   dragLastX = e.clientX
   dragLastY = e.clientY
   dragLastTime = now
+
+  pendingClientX = e.clientX
+  pendingClientY = e.clientY
+  if (
+    !e.isTrusted ||
+    lastMoveApplyMs === 0 ||
+    now - lastMoveApplyMs >= 4 ||
+    typeof requestAnimationFrame !== 'function'
+  ) {
+    cancelMoveRaf()
+    lastMoveApplyMs = now
+    applyHandleMove(pendingClientX, pendingClientY)
+  } else if (moveRafId === null) {
+    moveRafId = requestAnimationFrame(() => {
+      moveRafId = null
+      if (!isDragging.value) return
+      lastMoveApplyMs = typeof performance !== 'undefined' ? performance.now() : Date.now()
+      applyHandleMove(pendingClientX, pendingClientY)
+    })
+  }
 }
 
 function cleanupDrag() {
@@ -597,6 +633,10 @@ function finalizeNonExpandableDrag() {
 
 function onHandlePointerUp() {
   if (!isDragging.value) return
+  if (moveRafId !== null) {
+    cancelMoveRaf()
+    applyHandleMove(pendingClientX, pendingClientY)
+  }
   cleanupDrag()
   if (isExpandableBottom.value) {
     settleExpandableVerticalDrag()
@@ -718,6 +758,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearActiveAnim()
+  cancelMoveRaf()
   cancelSettleRaf()
   cancelSpacerTimer()
   cleanupDrag()

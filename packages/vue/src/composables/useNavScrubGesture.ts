@@ -26,9 +26,9 @@ export interface NavScrubGestureOptions {
   /** Require touch hold or active-item grab inside vertically scrollable lists */
   scrollSafeTouch?: boolean
   /** Optional Liquid-Glass-style subtle container positional follow (floating bars only) */
-  containerFollow?: NavContainerFollowConfig | false
+  containerFollow?: NavContainerFollowConfig | false | (() => NavContainerFollowConfig | false)
   /** Optional bounded rubber-band overshoot in px past the first/last item (never infinite, default 0) */
-  maxOvershoot?: number
+  maxOvershoot?: number | (() => number)
   onHoverChange?: (index: number | null) => void
   onCommit: (index: number, event: PointerEvent) => void
 }
@@ -64,6 +64,31 @@ export function useNavScrubGesture(options: NavScrubGestureOptions) {
   let holdTimer: ReturnType<typeof setTimeout> | null = null
   let touchScrubUnlocked = true
   let movedPrimary = false
+  let lastMoveApplyMs = 0
+  let pendingMoveRaf: number | null = null
+  let pendingMoveX = 0
+  let pendingMoveY = 0
+
+  function resolveMaxOvershoot(): number {
+    const raw =
+      typeof options.maxOvershoot === 'function' ? options.maxOvershoot() : options.maxOvershoot
+    return Math.max(0, raw ?? 0)
+  }
+
+  function resolveContainerFollow(): NavContainerFollowConfig | false {
+    const raw =
+      typeof options.containerFollow === 'function'
+        ? options.containerFollow()
+        : options.containerFollow
+    return raw ?? false
+  }
+
+  function cancelPendingMoveRaf() {
+    if (pendingMoveRaf !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(pendingMoveRaf)
+      pendingMoveRaf = null
+    }
+  }
 
   function measureMetrics(): NavScrubItemMetric[] {
     const container = options.getContainer()
@@ -168,7 +193,7 @@ export function useNavScrubGesture(options: NavScrubGestureOptions) {
     const rawStart = ptrRel - grabOffsetInItem
     const minStart = first.start
     const maxStart = Math.max(minStart, last.start + last.size - approxSize)
-    const maxOver = Math.max(0, options.maxOvershoot ?? 0)
+    const maxOver = resolveMaxOvershoot()
 
     const clampWithOvershoot = (val: number, minVal: number, maxVal: number): number => {
       if (val < minVal) {
@@ -192,9 +217,10 @@ export function useNavScrubGesture(options: NavScrubGestureOptions) {
     dragSize.value = nextSize
 
     // Smooth 2D vector asymptotic follow from press origin -> current pointer (never hard-clamped)
-    if (options.containerFollow) {
-      const maxP = options.containerFollow.maxPrimary ?? 9
-      const maxC = options.containerFollow.maxCross ?? 5
+    const followCfg = resolveContainerFollow()
+    if (followCfg) {
+      const maxP = followCfg.maxPrimary ?? 9
+      const maxC = followCfg.maxCross ?? 5
       const dx = clientX - startClientX
       const dy = clientY - startClientY
       const primaryDelta = options.axis === 'x' ? dx : dy
@@ -252,8 +278,10 @@ export function useNavScrubGesture(options: NavScrubGestureOptions) {
   }
 
   function resetState() {
+    cancelPendingMoveRaf()
     clearHoldTimer()
     removeWindowListeners()
+    lastMoveApplyMs = 0
     activePointerId = null
     allowedGroupSet = null
     pressed.value = false
@@ -379,19 +407,44 @@ export function useNavScrubGesture(options: NavScrubGestureOptions) {
         resetState()
         return
       }
-      if (Math.abs(primary) < 6) return
+      const slop = pointerType === 'mouse' || pointerType === 'pen' ? 2 : 5
+      if (Math.abs(primary) < slop) return
       clearHoldTimer()
       dragging.value = true
       movedPrimary = true
+      lastMoveApplyMs = 0
       window.getSelection?.()?.removeAllRanges()
     }
 
     if (e.cancelable) e.preventDefault()
-    applyPointerPosition(e.clientX, e.clientY)
+    pendingMoveX = e.clientX
+    pendingMoveY = e.clientY
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
+    if (
+      !e.isTrusted ||
+      lastMoveApplyMs === 0 ||
+      now - lastMoveApplyMs >= 4 ||
+      typeof requestAnimationFrame !== 'function'
+    ) {
+      cancelPendingMoveRaf()
+      lastMoveApplyMs = now
+      applyPointerPosition(pendingMoveX, pendingMoveY)
+    } else if (pendingMoveRaf === null) {
+      pendingMoveRaf = requestAnimationFrame(() => {
+        pendingMoveRaf = null
+        if (!dragging.value) return
+        lastMoveApplyMs = typeof performance !== 'undefined' ? performance.now() : Date.now()
+        applyPointerPosition(pendingMoveX, pendingMoveY)
+      })
+    }
   }
 
   function onWindowUp(e: PointerEvent) {
     if (activePointerId === null || e.pointerId !== activePointerId) return
+    if (pendingMoveRaf !== null && dragging.value) {
+      cancelPendingMoveRaf()
+      applyPointerPosition(e.clientX, e.clientY)
+    }
     const wasDragging = dragging.value && movedPrimary
     const finalIdx = hoverIndex.value
     const container = options.getContainer()

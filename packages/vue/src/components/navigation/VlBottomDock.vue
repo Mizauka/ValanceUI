@@ -76,8 +76,9 @@ const {
   getContainer: () => (effectiveVariant.value === 'capsule' ? trackRef.value : barRef.value),
   getItems: () => (effectiveVariant.value === 'capsule' ? itemRefs.value : barItemRefs.value),
   getActiveIndex: () => props.items.findIndex((i) => i.id === props.modelValue),
-  maxOvershoot: props.variant === 'bar' || props.dockStyle === 'flush' ? 0 : 12,
-  containerFollow: props.variant === 'bar' || props.dockStyle === 'flush' ? false : { maxPrimary: 10, maxCross: 5 },
+  maxOvershoot: () => (effectiveVariant.value === 'bar' ? 0 : 12),
+  containerFollow: () =>
+    effectiveVariant.value === 'bar' ? false : { maxPrimary: 10, maxCross: 5 },
   onCommit: (idx) => {
     const item = props.items[idx]
     if (!item || item.id === props.modelValue) return
@@ -100,13 +101,9 @@ watch(
   { flush: 'sync' },
 )
 
-watch(
-  [followX, followY, scrubDragging],
-  ([x, y, dragging]) => {
-    emit('drag-follow', { x, y, dragging })
-  },
-  { flush: 'sync' },
-)
+watch([followX, followY, scrubDragging], ([x, y, dragging]) => {
+  emit('drag-follow', { x, y, dragging })
+})
 
 // Only invert text/icon to white when the solid indicator actually covers >= 45% of that item!
 const displayActiveId = computed<string | null>(() => {
@@ -334,7 +331,7 @@ onBeforeUnmount(() => {
   position: absolute;
   left: 50%;
   bottom: calc(12px + var(--vl-safe-bottom, env(safe-area-inset-bottom, 0px)));
-  transform: translate3d(-50%, 0, 0);
+  transform: translate3d(calc(-50% + 0px), 0px, 0);
   z-index: 30;
   width: var(--dock-capsule-width, min(380px, calc(100% - 40px)));
   max-width: calc(100% - 40px);

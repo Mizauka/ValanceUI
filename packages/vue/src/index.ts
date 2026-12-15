@@ -90,6 +90,8 @@ export {
   VL_SPRINGS,
   VlSpring,
   resolveSpringSpec,
+  scheduleSpringBatch,
+  cancelSpringBatch,
   vlRubberBand,
   vlOvershootOf,
   vlSaturate,

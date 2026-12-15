@@ -9,6 +9,7 @@ import VlMotionOverlay from '../primitives/VlMotionOverlay.vue'
 import { useBackHandler } from '../../composables/useBackNavigation'
 import { useLocale } from '../../composables/useLocale'
 import { useFocusMemory } from '../../styles/motion'
+import { vlRubberBand } from '../../styles/vlSpring'
 import {
   useDockStyle,
   vlConcentricFloatingTopRadius,
@@ -102,6 +103,24 @@ let bodyStartY = 0
 let bodyStartTime = 0
 let bodyPullActive = false
 let bodyLockedAsInnerScroll = false
+let moveRafId: number | null = null
+let settleRafId: number | null = null
+let lastMoveApplyMs = 0
+let pendingDragHeight = 0
+
+function cancelMoveRaf() {
+  if (moveRafId !== null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(moveRafId)
+    moveRafId = null
+  }
+}
+
+function cancelSettleRaf() {
+  if (settleRafId !== null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(settleRafId)
+    settleRafId = null
+  }
+}
 
 const hasNav = computed(() => Boolean(props.navItems && props.navItems.length > 0))
 
@@ -285,10 +304,10 @@ function clampHeightWithRubberBand(val: number): number {
   const minH = effectiveDockedHeight.value
   const maxH = fullSheetHeight.value
   if (val < minH) {
-    return minH - (minH - val) * 0.15
+    return minH + vlRubberBand(val - minH, 28, 0.55)
   }
   if (val > maxH) {
-    return maxH + (val - maxH) * 0.15
+    return maxH + vlRubberBand(val - maxH, 32, 0.55)
   }
   return val
 }
@@ -316,9 +335,12 @@ function handleNavSelect(id: string) {
 
 function onHandlePointerDown(e: PointerEvent) {
   if (e.button !== 0 || typeof window === 'undefined') return
+  cancelMoveRaf()
+  cancelSettleRaf()
   measureHost()
   isDragging.value = true
   movedBeyondTap = false
+  lastMoveApplyMs = 0
   startY = e.clientY
   lastY = e.clientY
   lastTime = typeof performance !== 'undefined' ? performance.now() : Date.now()
@@ -337,7 +359,7 @@ function onHandlePointerDown(e: PointerEvent) {
 function onPointerMove(e: PointerEvent) {
   if (!isDragging.value) return
   const dy = e.clientY - startY
-  if (Math.abs(dy) > 6) {
+  if (Math.abs(dy) > 3) {
     movedBeyondTap = true
   }
   if (e.cancelable) e.preventDefault()
@@ -348,7 +370,24 @@ function onPointerMove(e: PointerEvent) {
   lastY = e.clientY
   lastTime = now
 
-  dragHeight.value = clampHeightWithRubberBand(startHeight - dy)
+  pendingDragHeight = clampHeightWithRubberBand(startHeight - dy)
+  if (
+    !e.isTrusted ||
+    lastMoveApplyMs === 0 ||
+    now - lastMoveApplyMs >= 4 ||
+    typeof requestAnimationFrame !== 'function'
+  ) {
+    cancelMoveRaf()
+    lastMoveApplyMs = now
+    dragHeight.value = pendingDragHeight
+  } else if (moveRafId === null) {
+    moveRafId = requestAnimationFrame(() => {
+      moveRafId = null
+      if (!isDragging.value) return
+      lastMoveApplyMs = typeof performance !== 'undefined' ? performance.now() : Date.now()
+      dragHeight.value = pendingDragHeight
+    })
+  }
 }
 
 function cleanupListeners() {
@@ -358,39 +397,57 @@ function cleanupListeners() {
   window.removeEventListener('pointercancel', onPointerUp)
 }
 
+function releaseDragHeightSmoothly() {
+  cancelSettleRaf()
+  if (typeof requestAnimationFrame === 'function') {
+    // Hold final dragged height for 1 frame after removing .dragging so CSS transition catches it cleanly
+    settleRafId = requestAnimationFrame(() => {
+      settleRafId = null
+      dragHeight.value = null
+    })
+  } else {
+    dragHeight.value = null
+  }
+}
+
 function onPointerUp() {
   if (!isDragging.value) return
+  if (moveRafId !== null) {
+    cancelMoveRaf()
+    dragHeight.value = pendingDragHeight
+  }
   const finalH = dragHeight.value ?? startHeight
   isDragging.value = false
-  dragHeight.value = null
   cleanupListeners()
 
-  if (!movedBeyondTap) return
+  if (!movedBeyondTap) {
+    dragHeight.value = null
+    return
+  }
 
+  let nextDetent: DockSheetDetent = props.detent
   if (velocityY < -0.35) {
-    setDetent(props.detent === 'docked' ? 'half' : 'full')
-    return
-  }
-  if (velocityY > 0.38) {
-    setDetent(props.detent === 'full' ? 'half' : 'docked')
-    return
+    nextDetent = props.detent === 'docked' ? 'half' : 'full'
+  } else if (velocityY > 0.38) {
+    nextDetent = props.detent === 'full' ? 'half' : 'docked'
+  } else {
+    const deltaFromStart = finalH - startHeight
+    const halfFullSpan = Math.max(80, fullSheetHeight.value - halfSheetHeight.value)
+    if (props.detent === 'half' && deltaFromStart > Math.min(72, halfFullSpan * 0.28)) {
+      nextDetent = 'full'
+    } else {
+      const candidates: { detent: DockSheetDetent; dist: number }[] = [
+        { detent: 'full', dist: Math.abs(finalH - fullSheetHeight.value) },
+        { detent: 'half', dist: Math.abs(finalH - halfSheetHeight.value) },
+        { detent: 'docked', dist: Math.abs(finalH - effectiveDockedHeight.value) },
+      ]
+      candidates.sort((a, b) => a.dist - b.dist)
+      if (candidates[0]) nextDetent = candidates[0].detent
+    }
   }
 
-  const deltaFromStart = finalH - startHeight
-  const halfFullSpan = Math.max(80, fullSheetHeight.value - halfSheetHeight.value)
-  if (props.detent === 'half' && deltaFromStart > Math.min(72, halfFullSpan * 0.28)) {
-    setDetent('full')
-    return
-  }
-
-  const candidates: { detent: DockSheetDetent; dist: number }[] = [
-    { detent: 'full', dist: Math.abs(finalH - fullSheetHeight.value) },
-    { detent: 'half', dist: Math.abs(finalH - halfSheetHeight.value) },
-    { detent: 'docked', dist: Math.abs(finalH - effectiveDockedHeight.value) },
-  ]
-  candidates.sort((a, b) => a.dist - b.dist)
-  const best = candidates[0]
-  if (best) setDetent(best.detent)
+  setDetent(nextDetent)
+  releaseDragHeightSmoothly()
 }
 
 function onBodyTouchStart(e: TouchEvent) {
@@ -502,6 +559,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  cancelMoveRaf()
+  cancelSettleRaf()
   resizeObserver?.disconnect()
   cleanupListeners()
 })

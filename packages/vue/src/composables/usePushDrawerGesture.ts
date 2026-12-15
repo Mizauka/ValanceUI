@@ -63,8 +63,19 @@ export function usePushDrawerGesture(options: PushDrawerGestureOptions) {
   let gestureLastX = 0
   let gestureLastTime = 0
   let gestureVelocityX = 0
+  let gesturePointerType = 'mouse'
+  let lastApplyMs = 0
+  let pendingRafId: number | null = null
+  let pendingClientX = 0
   let suppressNextClick = false
   let suppressClickTimer: number | null = null
+
+  function cancelPendingRaf(): void {
+    if (pendingRafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(pendingRafId)
+      pendingRafId = null
+    }
+  }
 
   function setSigned(val: number): void {
     const min = hasRight.value ? -1 : 0
@@ -100,6 +111,8 @@ export function usePushDrawerGesture(options: PushDrawerGestureOptions) {
   }
 
   function cleanupGesture(): void {
+    cancelPendingRaf()
+    lastApplyMs = 0
     gestureActive = false
     gestureLocked = 'none'
     gestureActiveSide = null
@@ -167,6 +180,8 @@ export function usePushDrawerGesture(options: PushDrawerGestureOptions) {
     gestureActive = true
     gestureLocked = 'none'
     gestureActiveSide = null
+    gesturePointerType = e.pointerType || 'mouse'
+    lastApplyMs = 0
     gestureStartX = e.clientX
     gestureStartY = e.clientY
     gestureLastX = e.clientX
@@ -180,13 +195,27 @@ export function usePushDrawerGesture(options: PushDrawerGestureOptions) {
     window.addEventListener('pointercancel', onPointerUp)
   }
 
+  function applyHorizontalPosition(clientX: number): void {
+    const dx = clientX - gestureStartX
+    if (gestureActiveSide === 'right') {
+      const width = Math.max(1, options.rightDrawerWidth?.value || options.drawerWidth.value)
+      const rawSigned = gestureStartSigned + dx / width
+      setSigned(Math.max(-1, Math.min(0, rawSigned)))
+    } else {
+      const width = Math.max(1, options.drawerWidth.value)
+      const rawSigned = gestureStartSigned + dx / width
+      setSigned(Math.max(0, Math.min(1, rawSigned)))
+    }
+  }
+
   function onPointerMove(e: PointerEvent): void {
     if (!gestureActive) return
     const dx = e.clientX - gestureStartX
     const dy = e.clientY - gestureStartY
 
     if (gestureLocked === 'none') {
-      if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return
+      const slop = gesturePointerType === 'mouse' || gesturePointerType === 'pen' ? 4 : 10
+      if (Math.abs(dx) < slop && Math.abs(dy) < slop) return
       if (Math.abs(dx) > Math.abs(dy) * 1.35) {
         const curSigned = rightProgress.value > 0 ? -rightProgress.value : progress.value
         let nextSide: 'left' | 'right' | null = null
@@ -200,6 +229,9 @@ export function usePushDrawerGesture(options: PushDrawerGestureOptions) {
           gestureActiveSide = nextSide
           gestureLocked = 'horizontal'
           gestureStartSigned = curSigned
+          // Absorb initial lock slop so the drawer glides smoothly from 0px without jumping
+          gestureStartX += Math.sign(dx) * Math.min(slop, Math.abs(dx))
+          lastApplyMs = 0
           isDragging.value = true
           if (typeof window !== 'undefined') {
             window.addEventListener('touchmove', blockHorizontalTouchScroll, { passive: false })
@@ -225,20 +257,33 @@ export function usePushDrawerGesture(options: PushDrawerGestureOptions) {
       gestureLastX = e.clientX
       gestureLastTime = now
 
-      if (gestureActiveSide === 'right') {
-        const width = Math.max(1, options.rightDrawerWidth?.value || options.drawerWidth.value)
-        const rawSigned = gestureStartSigned + dx / width
-        setSigned(Math.max(-1, Math.min(0, rawSigned)))
-      } else {
-        const width = Math.max(1, options.drawerWidth.value)
-        const rawSigned = gestureStartSigned + dx / width
-        setSigned(Math.max(0, Math.min(1, rawSigned)))
+      pendingClientX = e.clientX
+      if (
+        !e.isTrusted ||
+        lastApplyMs === 0 ||
+        now - lastApplyMs >= 4 ||
+        typeof requestAnimationFrame !== 'function'
+      ) {
+        cancelPendingRaf()
+        lastApplyMs = now
+        applyHorizontalPosition(pendingClientX)
+      } else if (pendingRafId === null) {
+        pendingRafId = requestAnimationFrame(() => {
+          pendingRafId = null
+          if (!gestureActive || gestureLocked !== 'horizontal') return
+          lastApplyMs = performance.now()
+          applyHorizontalPosition(pendingClientX)
+        })
       }
     }
   }
 
   function onPointerUp(): void {
     if (!gestureActive) return
+    if (pendingRafId !== null && gestureLocked === 'horizontal') {
+      cancelPendingRaf()
+      applyHorizontalPosition(pendingClientX)
+    }
     const wasHorizontal = gestureLocked === 'horizontal'
     const activeSide = gestureActiveSide
     const currentLeft = progress.value

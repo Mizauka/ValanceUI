@@ -1,6 +1,14 @@
 /**
  * Valance UI — Analytical Spring Physics & Rubber-Band Math
  * Ported 1:1 from ValanceUIFlutter `lib/src/theme/vl_spring.dart`.
+ *
+ * Uses a single shared VSync `requestAnimationFrame` scheduler so:
+ *  - Continuous `springTo()` retargets on 125–1000Hz pointermove NEVER cancel
+ *    or starve the active animation loop.
+ *  - Idle springs advance by one display frame step on their very first VSync
+ *    tick (zero 0ms startup stall).
+ *  - Multi-spring controls can flush DOM updates ONCE per VSync frame via
+ *    `scheduleSpringBatch()` with zero Vue VDOM re-render thrashing.
  */
 
 export interface VlSpringSpec {
@@ -129,19 +137,105 @@ function evaluateSpringState(
 
 export type VlSpringListener = (value: number, velocity: number, acceleration: number) => void
 
+// ─── Shared Global VSync Spring Scheduler ────────────────────────────
+interface SteppableSpring {
+  _stepFrame(nowSec: number, frameStepSec: number): boolean
+}
+
+const activeSprings = new Set<SteppableSpring>()
+const pendingBatchFlushes = new Set<() => void>()
+let schedulerRafId: number | null = null
+let lastVSyncSec = 0
+let measuredFrameStepSec = 1 / 60
+let inStepPhase = false
+
+function runSchedulerFrame(timestampMs: number): void {
+  schedulerRafId = null
+  const nowSec = timestampMs / 1000
+  if (lastVSyncSec > 0) {
+    const rawDt = nowSec - lastVSyncSec
+    if (rawDt >= 0.002 && rawDt <= 0.05) {
+      // Exponential moving average so 60Hz / 120Hz / 144Hz / 240Hz lock smoothly
+      measuredFrameStepSec = measuredFrameStepSec * 0.75 + rawDt * 0.25
+    }
+  }
+  lastVSyncSec = nowSec
+
+  inStepPhase = true
+  // Snapshot array because springs may remove themselves or add siblings while stepping
+  const list = Array.from(activeSprings)
+  for (let i = 0; i < list.length; i++) {
+    const spring = list[i]!
+    if (!activeSprings.has(spring)) continue
+    const keepRunning = spring._stepFrame(nowSec, measuredFrameStepSec)
+    if (!keepRunning) {
+      activeSprings.delete(spring)
+    }
+  }
+  inStepPhase = false
+
+  if (pendingBatchFlushes.size > 0) {
+    const flushes = Array.from(pendingBatchFlushes)
+    pendingBatchFlushes.clear()
+    for (let i = 0; i < flushes.length; i++) {
+      flushes[i]!()
+    }
+  }
+
+  if (activeSprings.size > 0 || pendingBatchFlushes.size > 0) {
+    schedulerRafId = requestAnimationFrame(runSchedulerFrame)
+  } else {
+    lastVSyncSec = 0
+  }
+}
+
+function ensureSchedulerRunning(): void {
+  if (schedulerRafId !== null) return
+  if (typeof requestAnimationFrame !== 'function') return
+  schedulerRafId = requestAnimationFrame(runSchedulerFrame)
+}
+
 /**
- * Continuous velocity-preserving analytical spring driver backed by `requestAnimationFrame`.
- * Safe in SSR / headless test environments (snaps deterministically if rAF is unavailable).
+ * Schedules a single per-VSync-frame flush callback. When multiple `VlSpring`
+ * instances belonging to the same widget step in the same frame, calling
+ * `scheduleSpringBatch(flush)` from each spring listener guarantees `flush`
+ * executes **at most once per display frame**, right after all springs advance.
  */
-export class VlSpring {
+export function scheduleSpringBatch(flush: () => void): void {
+  if (inStepPhase) {
+    pendingBatchFlushes.add(flush)
+    return
+  }
+  if (typeof requestAnimationFrame !== 'function') {
+    flush()
+    return
+  }
+  pendingBatchFlushes.add(flush)
+  ensureSchedulerRunning()
+}
+
+export function cancelSpringBatch(flush: () => void): void {
+  pendingBatchFlushes.delete(flush)
+}
+
+/**
+ * Continuous velocity-preserving analytical spring driver backed by the shared
+ * VSync scheduler. Mirrors Flutter `VlSpring`:
+ * - Retargeting an active spring NEVER cancels or restarts rAF.
+ * - Idle springs advance by 1 full display frame on their first tick.
+ * - Safe in SSR / headless environments (snaps deterministically if rAF is absent).
+ */
+export class VlSpring implements SteppableSpring {
   private _value: number
   private _target: number
   private _velocity = 0
   private _acceleration = 0
   private _rest: number
   private _velRest: number
-  private _rafId: number | null = null
-  private _startTime = 0
+  private _active = false
+  private _firstTick = false
+  private _nowSec = 0
+  private _startSec = 0
   private _startOffset = 0
   private _startVelocity = 0
   private _resolved: VlSpringResolved | null = null
@@ -174,7 +268,7 @@ export class VlSpring {
   }
 
   get isAnimating(): boolean {
-    return this._rafId !== null
+    return this._active
   }
 
   subscribe(listener: VlSpringListener): () => void {
@@ -190,31 +284,32 @@ export class VlSpring {
     }
   }
 
-  private cancelFrame(): void {
-    if (this._rafId !== null && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(this._rafId)
-    }
-    this._rafId = null
+  private deactivate(): void {
+    if (!this._active) return
+    this._active = false
+    activeSprings.delete(this)
   }
 
   jumpTo(value: number): void {
-    this.cancelFrame()
+    this.deactivate()
     this._value = value
     this._target = value
     this._velocity = 0
     this._acceleration = 0
     this._resolved = null
     this._onComplete = null
+    this._firstTick = false
     this.emit()
   }
 
   stop(): void {
-    this.cancelFrame()
+    this.deactivate()
     this._target = this._value
     this._velocity = 0
     this._acceleration = 0
     this._resolved = null
     this._onComplete = null
+    this._firstTick = false
   }
 
   springTo(
@@ -223,70 +318,104 @@ export class VlSpring {
     options?: { velocity?: number; endsOnArrival?: boolean; onComplete?: () => void },
   ): void {
     if (this._disposed) return
+    const resolved = resolveSpringSpec(spec)
+    const omega = Math.sqrt(resolved.stiffness / resolved.mass)
+    const velTol = Math.max(this._velRest, this._rest * omega)
     const v0 = options?.velocity ?? this._velocity
     const dx = this._value - target
-    if (Math.abs(dx) < this._rest && Math.abs(v0) < this._velRest) {
-      this.jumpTo(target)
-      options?.onComplete?.()
-      return
-    }
-    if (typeof requestAnimationFrame !== 'function' || typeof performance === 'undefined') {
+
+    if (Math.abs(dx) <= this._rest && Math.abs(v0) <= velTol) {
       this.jumpTo(target)
       options?.onComplete?.()
       return
     }
 
-    this.cancelFrame()
+    if (typeof requestAnimationFrame !== 'function') {
+      this.jumpTo(target)
+      options?.onComplete?.()
+      return
+    }
+
     this._target = target
     this._startOffset = dx
     this._startVelocity = v0
-    this._resolved = resolveSpringSpec(spec)
+    this._resolved = resolved
     this._endsOnArrival = options?.endsOnArrival ?? false
     this._onComplete = options?.onComplete ?? null
-    this._startTime = performance.now()
 
-    const tick = (now: number) => {
-      if (this._disposed || !this._resolved) return
-      const dt = Math.max(0, (now - this._startTime) / 1000)
-      const { x, v, a } = evaluateSpringState(
-        this._resolved,
-        this._startOffset,
-        this._startVelocity,
-        dt,
-      )
-      const nextVal = this._target + x
-      const crossedTarget =
-        this._endsOnArrival &&
-        dt > 0 &&
-        this._startOffset !== 0 &&
-        Math.sign(x) !== Math.sign(this._startOffset)
-
-      if (
-        crossedTarget ||
-        (Math.abs(x) <= this._rest && Math.abs(v) <= this._velRest) ||
-        dt > 6
-      ) {
-        const done = this._onComplete
-        this.jumpTo(this._target)
-        done?.()
-        return
+    if (this._active) {
+      // CRITICAL: Never cancel or restart the VSync ticker on continuous retargets!
+      // Mirror Flutter VlSpring: `_start = _now` so the very next VSync frame
+      // advances by a full real display interval with preserved momentum.
+      if (!this._firstTick) {
+        this._startSec = this._nowSec
       }
-
-      this._value = nextVal
-      this._velocity = v
-      this._acceleration = a
-      this.emit()
-      this._rafId = requestAnimationFrame(tick)
+      return
     }
 
-    this._rafId = requestAnimationFrame(tick)
+    this._active = true
+    this._firstTick = true
+    this._nowSec = 0
+    this._startSec = 0
+    activeSprings.add(this)
+    ensureSchedulerRunning()
+  }
+
+  /** @internal Invoked by the shared VSync SpringScheduler. */
+  _stepFrame(nowSec: number, frameStepSec: number): boolean {
+    if (this._disposed || !this._resolved) {
+      this._active = false
+      return false
+    }
+
+    this._nowSec = nowSec
+    if (this._firstTick) {
+      this._firstTick = false
+      this._startSec = nowSec - frameStepSec
+    }
+
+    const dt = Math.max(frameStepSec * 0.25, nowSec - this._startSec)
+    const { x, v, a } = evaluateSpringState(
+      this._resolved,
+      this._startOffset,
+      this._startVelocity,
+      dt,
+    )
+    const nextVal = this._target + x
+    const crossedTarget =
+      this._endsOnArrival &&
+      this._startOffset !== 0 &&
+      Math.sign(x) !== Math.sign(this._startOffset)
+
+    const omega = Math.sqrt(this._resolved.stiffness / this._resolved.mass)
+    const velTol = Math.max(this._velRest, this._rest * omega)
+
+    if (crossedTarget || (Math.abs(x) <= this._rest && Math.abs(v) <= velTol) || dt > 6) {
+      const done = this._onComplete
+      this._active = false
+      this._value = this._target
+      this._velocity = 0
+      this._acceleration = 0
+      this._resolved = null
+      this._onComplete = null
+      this.emit()
+      done?.()
+      return false
+    }
+
+    this._value = nextVal
+    this._velocity = v
+    this._acceleration = a
+    this.emit()
+    return true
   }
 
   dispose(): void {
     this._disposed = true
-    this.cancelFrame()
+    this.deactivate()
     this._listeners.clear()
     this._onComplete = null
+    this._resolved = null
   }
 }
 

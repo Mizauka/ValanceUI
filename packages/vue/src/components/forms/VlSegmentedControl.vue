@@ -4,6 +4,7 @@ import VlIcon from '../icons/VlIcon.vue'
 import type { IconName } from '../icons/iconRegistry'
 import { useNavScrubGesture } from '../../composables/useNavScrubGesture'
 import { useLocale } from '../../composables/useLocale'
+import VlElasticPress from '../primitives/VlElasticPress.vue'
 
 export interface SegmentOption<V extends string = string> {
   value: V
@@ -23,6 +24,7 @@ const props = withDefaults(
     fullWidth?: boolean
     variant?: 'sliding' | 'morph-grid'
     columns?: number
+    compactLabels?: boolean
     ariaLabel?: string
   }>(),
   {
@@ -30,6 +32,7 @@ const props = withDefaults(
     surface: 'activity',
     fullWidth: false,
     variant: 'sliding',
+    compactLabels: false,
   },
 )
 
@@ -63,7 +66,7 @@ const {
   getContainer: () => trackRef.value,
   getItems: () => btnRefs.value,
   getActiveIndex: () => props.options.findIndex((o) => o.value === props.modelValue),
-  maxOvershoot: 6,
+  maxOvershoot: 14,
   onCommit: (idx, ev) => {
     const opt = props.options[idx]
     if (!opt) return
@@ -176,9 +179,11 @@ onBeforeUnmount(() => {
     v-if="variant === 'sliding'"
     ref="trackRef"
     class="vl-seg-track"
-    :class="[`size-${size}`, `surf-${surface}`, { 'full-width': fullWidth, pressed: scrubPressed, dragging: scrubDragging }]"
+    :class="[`size-${size}`, `surf-${surface}`, { 'full-width': fullWidth, 'compact-labels': compactLabels, pressed: scrubPressed, dragging: scrubDragging }]"
     role="group"
     :aria-label="ariaLabel ?? messages.segmentedControl.ariaLabel"
+    data-no-drawer-gesture
+    data-no-header-drag
   >
     <span
       v-show="ready && indicatorW > 0"
@@ -216,18 +221,23 @@ onBeforeUnmount(() => {
     role="group"
     :aria-label="ariaLabel ?? messages.segmentedControl.ariaLabel"
   >
-    <button
+    <VlElasticPress
       v-for="opt in options"
       :key="opt.value"
-      type="button"
-      class="vl-morph-option"
-      :class="[`size-${size}`, { active: opt.value === modelValue }]"
-      :title="opt.title ?? opt.label"
-      @click="select(opt.value, $event)"
+      block
+      v-slot="{ pressed: optPressed }"
     >
-      <VlIcon v-if="opt.icon" :name="opt.icon" :size="size === 'sm' ? 12 : 13" />
-      <span>{{ opt.label }}</span>
-    </button>
+      <button
+        type="button"
+        class="vl-morph-option"
+        :class="[`size-${size}`, { active: opt.value === modelValue, 'is-pressed': optPressed }]"
+        :title="opt.title ?? opt.label"
+        @click="select(opt.value, $event)"
+      >
+        <VlIcon v-if="opt.icon" :name="opt.icon" :size="size === 'sm' ? 12 : 13" />
+        <span>{{ opt.label }}</span>
+      </button>
+    </VlElasticPress>
   </div>
 </template>
 
@@ -292,12 +302,15 @@ onBeforeUnmount(() => {
   transform-origin: center;
   transform: scale(1, 1);
   will-change: transform;
-  transition: transform 0.26s var(--ease-standard);
+  transition:
+    transform 0.26s var(--ease-standard),
+    background-color 0.14s var(--ease-decel);
 }
 
 .vl-seg-indicator.pressed::before,
 .vl-seg-indicator.dragging::before {
-  transform: scale(1.08, 1.2);
+  transform: scale(1.12, 1.12);
+  background-color: color-mix(in srgb, var(--accent-primary) 82%, #ffffff);
 }
 
 .vl-seg-indicator.animated {
@@ -377,8 +390,14 @@ onBeforeUnmount(() => {
   user-select: none;
 }
 
+.vl-seg-track.compact-labels .vl-seg-item {
+  font-size: var(--ui-font-xs);
+  padding: 0 7px;
+}
+
 .vl-morph-option {
   --morph-opt-h: var(--ui-row-height);
+  width: 100%;
   height: var(--morph-opt-h);
   border-radius: 0px;
   display: inline-flex;
@@ -409,14 +428,25 @@ onBeforeUnmount(() => {
   }
 }
 
-.vl-morph-option:active {
-  background-color: var(--bg-hover);
+.vl-morph-option:active,
+.vl-morph-option.is-pressed {
+  background-color: color-mix(in srgb, var(--bg-chip) 91%, #000000);
   color: var(--text-primary);
+}
+
+:global([data-theme='dark']) .vl-morph-option:active,
+:global([data-theme='dark']) .vl-morph-option.is-pressed {
+  background-color: color-mix(in srgb, var(--bg-chip) 90%, #ffffff);
 }
 
 .vl-morph-option.active {
   border-radius: calc(var(--morph-opt-h) / 2);
   background-color: var(--accent-primary);
   color: var(--accent-primary-ink);
+}
+
+.vl-morph-option.active:active,
+.vl-morph-option.active.is-pressed {
+  background-color: color-mix(in srgb, var(--accent-primary) 80%, #ffffff);
 }
 </style>

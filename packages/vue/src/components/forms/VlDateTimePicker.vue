@@ -8,6 +8,9 @@ import VlTimePicker from './VlTimePicker.vue'
 import { useViewportTier } from '../../composables/useViewportTier'
 import { useBackHandler } from '../../composables/useBackNavigation'
 import { useLocale } from '../../composables/useLocale'
+import { useFocusMemory } from '../../styles/motion'
+import { useElasticPress } from '../../composables/useElasticPress'
+import { useMotionOverlay } from '../../composables/useMotionOverlay'
 
 const { messages } = useLocale()
 
@@ -22,6 +25,10 @@ const props = withDefaults(
     format?: '24h' | '12h'
     disabled?: boolean
     teleport?: boolean
+    compact?: boolean
+    doneText?: string
+    todayText?: string
+    nowText?: string
     /** On mobile viewports (<= 640px), defaults to opening a centered modal dialog */
     mobileMode?: 'dialog' | 'popover'
   }>(),
@@ -31,6 +38,7 @@ const props = withDefaults(
     format: '24h',
     disabled: false,
     teleport: true,
+    compact: false,
     mobileMode: 'dialog',
   },
 )
@@ -46,10 +54,23 @@ const hostRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLButtonElement | null>(null)
 const popoverRef = ref<HTMLElement | null>(null)
 const open = ref(false)
+const focusMem = useFocusMemory()
+const overlay = useMotionOverlay()
+const { elasticStyle, onPointerDown: onTriggerPointerDown } = useElasticPress(triggerRef, {
+  enabled: () => props.compact && !props.disabled,
+  promoteZ: overlay.promote,
+})
+
+function closePicker() {
+  if (!open.value) return
+  open.value = false
+  focusMem.restore()
+}
+
 useBackHandler(
   open,
   () => {
-    open.value = false
+    closePicker()
     return true
   },
   280,
@@ -74,6 +95,21 @@ const timePart = computed(() => {
 
 const displayFormatted = computed(() => {
   if (!props.modelValue) return ''
+  if (props.compact) {
+    const now = new Date()
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    const parsed = new Date(`${datePart.value}T${timePart.value}:00`)
+    if (!Number.isNaN(parsed.getTime()) && Math.abs(Date.now() - parsed.getTime()) <= 90_000) {
+      return props.nowText ?? messages.value.common.now
+    }
+    if (datePart.value === todayStr) {
+      return `${props.todayText ?? messages.value.common.today} ${timePart.value}`
+    }
+    const parts = datePart.value.split('-')
+    if (parts.length === 3) {
+      return `${Number(parts[1])}/${Number(parts[2])} ${timePart.value}`
+    }
+  }
   return `${datePart.value} · ${timePart.value}`
 })
 
@@ -102,22 +138,25 @@ function updatePosition() {
 
 function toggle() {
   if (props.disabled) return
-  open.value = !open.value
   if (open.value) {
-    activeTab.value = 'date'
-    updatePosition()
+    closePicker()
+    return
   }
+  focusMem.capture()
+  open.value = true
+  activeTab.value = 'date'
+  updatePosition()
 }
 
 function onDocClick(e: MouseEvent) {
   if (!open.value || isDialogMode.value) return
   const target = e.target as Node
   if (hostRef.value?.contains(target) || popoverRef.value?.contains(target)) return
-  open.value = false
+  closePicker()
 }
 
 function onKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape' && open.value) open.value = false
+  if (e.key === 'Escape' && open.value) closePicker()
 }
 
 onMounted(() => {
@@ -144,15 +183,20 @@ onBeforeUnmount(() => {
     <button
       ref="triggerRef"
       type="button"
-      class="vl-dt-trigger shape-rect"
-      :class="{ 'is-open': open, 'is-disabled': disabled, 'is-placeholder': !modelValue }"
+      class="vl-dt-trigger"
+      :class="[
+        compact ? 'is-compact shape-pill' : 'shape-rect',
+        { 'is-open': open, 'is-disabled': disabled, 'is-placeholder': !modelValue },
+      ]"
+      :style="compact ? elasticStyle : undefined"
       :disabled="disabled"
       :aria-expanded="open"
+      @pointerdown="onTriggerPointerDown"
       @click="toggle"
     >
-      <VlIcon name="calendar" :size="14" class="vl-dt-icon" />
+      <VlIcon :name="compact ? 'clock' : 'calendar'" :size="compact ? 13 : 14" class="vl-dt-icon" />
       <span class="vl-dt-val">{{ displayFormatted || placeholder || messages.dateTimePicker.placeholder }}</span>
-      <VlIcon name="clock" :size="13" class="vl-dt-clock" />
+      <VlIcon v-if="!compact" name="clock" :size="13" class="vl-dt-clock" />
     </button>
 
     <Teleport to="body" :disabled="!teleport || !isClient">
@@ -241,9 +285,9 @@ onBeforeUnmount(() => {
               size="sm"
               shape="morph"
               class="vl-dt-done"
-              @click="open = false"
+              @click="closePicker"
             >
-              {{ messages.common.done }}
+              {{ doneText ?? messages.common.done }}
             </VlButton>
           </div>
           </div>
@@ -279,6 +323,22 @@ onBeforeUnmount(() => {
   border: 1px solid var(--divider-hairline);
   color: var(--text-primary);
   cursor: pointer;
+}
+
+.vl-dt-trigger.is-compact {
+  display: inline-flex;
+  align-self: flex-start;
+  height: 30px;
+  padding: 0 11px;
+  gap: 6px;
+  background-color: var(--bg-chip);
+  border-color: transparent;
+}
+
+.vl-dt-trigger.is-compact .vl-dt-val {
+  flex: 0 1 auto;
+  font-size: var(--ui-font-sm);
+  font-weight: 700;
 }
 
 .vl-dt-trigger.is-open {
@@ -440,6 +500,7 @@ onBeforeUnmount(() => {
 .vl-dt-body {
   position: relative;
   width: 100%;
+  min-height: 312px;
   overflow: hidden;
 }
 

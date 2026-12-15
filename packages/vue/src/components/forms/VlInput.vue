@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import VlIcon from '../icons/VlIcon.vue'
 import type { IconName } from '../icons/iconRegistry'
 import { useLocale } from '../../composables/useLocale'
+import { useElasticPress } from '../../composables/useElasticPress'
+import { useMotionOverlay } from '../../composables/useMotionOverlay'
 
 const { messages } = useLocale()
 
@@ -20,6 +22,8 @@ const props = withDefaults(
     disabled?: boolean
     readonly?: boolean
     autofocus?: boolean
+    elastic?: boolean
+    textAlign?: 'left' | 'center' | 'right'
     list?: string
     step?: string | number
     min?: string | number
@@ -36,6 +40,8 @@ const props = withDefaults(
     disabled: false,
     readonly: false,
     autofocus: false,
+    elastic: undefined,
+    textAlign: 'left',
   },
 )
 
@@ -48,7 +54,22 @@ const emit = defineEmits<{
   (e: 'keydown', event: KeyboardEvent): void
 }>()
 
+const boxRef = ref<HTMLElement | null>(null)
 const inputRef = ref<HTMLInputElement | null>(null)
+const overlay = useMotionOverlay()
+
+const isElastic = computed(() => {
+  if (props.disabled) return false
+  if (props.elastic !== undefined) return props.elastic
+  return props.shape === 'pill' || props.prefixIcon === 'search'
+})
+
+const { elasticStyle, onPointerDown } = useElasticPress(boxRef, {
+  enabled: isElastic,
+  captureDrag: false,
+  maxPull: 8,
+  promoteZ: overlay.promote,
+})
 
 function onInput(e: Event) {
   emit('update:modelValue', (e.target as HTMLInputElement).value)
@@ -75,8 +96,11 @@ defineExpose({
     <label v-if="label" class="vl-field-label">{{ label }}</label>
 
     <div
+      ref="boxRef"
       class="vl-input-box"
       :class="{ 'is-pill': shape === 'pill', 'has-error': Boolean(error), 'is-disabled': disabled }"
+      :style="elasticStyle"
+      @pointerdown="onPointerDown"
     >
       <slot name="prefix">
         <VlIcon v-if="prefixIcon" :name="prefixIcon" :size="14" class="vl-input-lead" />
@@ -85,6 +109,7 @@ defineExpose({
       <input
         ref="inputRef"
         class="vl-input-native"
+        :style="textAlign !== 'left' ? { textAlign } : undefined"
         :type="type"
         :value="modelValue"
         :placeholder="placeholder"
@@ -140,6 +165,7 @@ defineExpose({
 }
 
 .vl-input-box {
+  position: relative;
   height: var(--ui-row-height);
   border-radius: 0px;
   display: flex;
@@ -147,27 +173,43 @@ defineExpose({
   gap: 7px;
   padding: 0 10px 0 12px;
   background-color: var(--bg-elevated);
+  transition: background-color 0.14s var(--ease-decel);
+}
+
+/* Overlay border prevents 0.5px text shift when toggling 1px <-> 1.5px focus/error borders */
+.vl-input-box::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
   border: 1px solid var(--divider-hairline);
-  outline: 2px solid transparent;
-  outline-offset: -2px;
-  transition:
-    background-color 0.14s var(--ease-decel),
-    border-color 0.14s var(--ease-decel),
-    outline-color 0.14s var(--ease-decel);
+  border-bottom: 2px solid var(--divider-strong);
+  transition: border-color 0.14s var(--ease-decel), border-width 0.14s var(--ease-decel);
 }
 
 .vl-input-box.is-pill {
   border-radius: calc(var(--ui-row-height) / 2);
 }
 
-.vl-input-box:focus-within {
-  background-color: var(--bg-base);
-  border-color: var(--accent-primary);
-  outline-color: var(--accent-primary);
+.vl-input-box.is-pill::after {
+  border-bottom: 1px solid var(--divider-hairline);
 }
 
-.vl-input-box.has-error {
-  outline-color: var(--accent-danger);
+.vl-input-box:focus-within {
+  background-color: var(--bg-base);
+}
+
+.vl-input-box:focus-within::after {
+  border: 1.5px solid var(--accent-primary);
+}
+
+.vl-input-box:not(.is-pill):focus-within::after {
+  border-bottom: 2px solid var(--accent-primary);
+}
+
+.vl-input-box.has-error::after {
+  border: 1.5px solid var(--accent-danger);
 }
 
 .vl-input-box.is-disabled {
@@ -189,6 +231,7 @@ defineExpose({
   background: transparent;
   font-size: var(--ui-font-md);
   color: var(--text-primary);
+  outline: none;
 }
 
 .vl-input-native::placeholder {

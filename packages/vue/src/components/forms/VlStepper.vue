@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useLocale } from '../../composables/useLocale'
 
 const { messages } = useLocale()
@@ -17,6 +17,7 @@ const props = withDefaults(
     decrementLabel?: string
     incrementLabel?: string
     showValue?: boolean
+    editable?: boolean
     disabled?: boolean
   }>(),
   {
@@ -28,6 +29,7 @@ const props = withDefaults(
     decrementLabel: '-',
     incrementLabel: '+',
     showValue: false,
+    editable: false,
     disabled: false,
   },
 )
@@ -35,6 +37,27 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'update:modelValue', value: number): void
 }>()
+
+const draftText = ref(String(props.modelValue))
+watch(
+  () => props.modelValue,
+  (v) => {
+    draftText.value = String(v)
+  },
+)
+
+function commitDraft() {
+  const num = Number(draftText.value.trim())
+  if (Number.isFinite(num)) {
+    const factor = 10 ** props.precision
+    const rounded = Math.round(num * factor) / factor
+    const clamped = Math.max(props.min, Math.min(props.max, rounded))
+    emit('update:modelValue', clamped)
+    draftText.value = String(clamped)
+  } else {
+    draftText.value = String(props.modelValue)
+  }
+}
 
 const canDec = computed(() => !props.disabled && props.modelValue - props.step >= props.min - 1e-9)
 const canInc = computed(() => !props.disabled && props.modelValue + props.step <= props.max + 1e-9)
@@ -72,7 +95,20 @@ function adjust(delta: number) {
         {{ decrementLabel }}
       </button>
 
-      <span v-if="showValue" class="vl-step-value">{{ formatted }}</span>
+      <span v-if="editable" class="vl-step-edit-box">
+        <input
+          v-model="draftText"
+          type="text"
+          inputmode="decimal"
+          class="vl-step-input"
+          :disabled="disabled"
+          :aria-label="label || 'Value'"
+          @blur="commitDraft"
+          @keydown.enter.prevent="commitDraft"
+        />
+        <span v-if="unit" class="vl-step-unit">{{ unit }}</span>
+      </span>
+      <span v-else-if="showValue" class="vl-step-value">{{ formatted }}</span>
 
       <button
         type="button"
@@ -168,5 +204,39 @@ function adjust(delta: number) {
   font-weight: 800;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
+}
+
+.vl-step-edit-box {
+  height: var(--ui-row-height);
+  min-width: 68px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--divider-hairline);
+}
+
+.vl-step-edit-box:focus-within {
+  border-color: var(--accent-primary);
+  background-color: var(--bg-base);
+}
+
+.vl-step-input {
+  width: 48px;
+  height: 100%;
+  border: none;
+  background: transparent;
+  text-align: center;
+  font-size: var(--ui-font-md);
+  font-weight: 800;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.vl-step-unit {
+  font-size: var(--ui-font-xs);
+  color: var(--text-muted);
 }
 </style>

@@ -8,7 +8,7 @@ const { messages } = useLocale()
 withDefaults(
   defineProps<{
     shape?: 'pill' | 'rect'
-    tone?: 'primary' | 'secondary' | 'neutral'
+    tone?: 'primary' | 'secondary' | 'neutral' | 'success' | 'warning' | 'danger' | 'info'
     active?: boolean
     clickable?: boolean
     closable?: boolean
@@ -112,20 +112,60 @@ const emit = defineEmits<{
   color: var(--bg-base);
 }
 
+.vl-tag.t-success:not(.is-active) {
+  background-color: var(--accent-success-soft);
+  color: var(--accent-success-text);
+}
+
+.vl-tag.is-active.t-success {
+  background-color: var(--accent-success);
+  color: var(--accent-success-ink);
+}
+
+.vl-tag.t-warning:not(.is-active) {
+  background-color: var(--accent-warning-soft);
+  color: var(--accent-warning-text);
+}
+
+.vl-tag.is-active.t-warning {
+  background-color: var(--accent-warning);
+  color: var(--accent-warning-ink);
+}
+
+.vl-tag.t-danger:not(.is-active) {
+  background-color: var(--accent-danger-soft);
+  color: var(--accent-danger-text);
+}
+
+.vl-tag.is-active.t-danger {
+  background-color: var(--accent-danger);
+  color: var(--accent-danger-ink);
+}
+
+.vl-tag.t-info:not(.is-active) {
+  background-color: var(--accent-info-soft);
+  color: var(--accent-info-text);
+}
+
+.vl-tag.is-active.t-info {
+  background-color: var(--accent-info);
+  color: var(--accent-info-ink);
+}
+
 .vl-tag-close {
   width: 15px;
   height: 15px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background-color: transparent;
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
   color: currentColor;
-  opacity: 0.72;
+  opacity: 0.78;
   transition: background-color 0.15s ease, opacity 0.15s ease;
 }
 
 .vl-tag-close:hover {
   opacity: 1;
-  background-color: rgba(0, 0, 0, 0.14);
+  background-color: color-mix(in srgb, currentColor 20%, transparent);
 }
 </style>

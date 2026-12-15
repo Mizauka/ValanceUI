@@ -95,6 +95,7 @@ function select(opt: RadioOption<T>) {
 }
 
 .vl-radio-group.v-card .vl-radio-item {
+  align-items: center;
   padding: 10px 12px;
   background-color: var(--bg-elevated);
   border: 1px solid var(--divider-hairline);

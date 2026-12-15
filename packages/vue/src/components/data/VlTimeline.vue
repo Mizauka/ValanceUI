@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import VlIcon from '../icons/VlIcon.vue'
+import VlShape from '../primitives/VlShape.vue'
 import type { IconName } from '../icons/iconRegistry'
+import type { M3ShapeName } from '../../styles/m3Shapes'
 import { useLocale } from '../../composables/useLocale'
 
 const { messages } = useLocale()
@@ -12,8 +14,9 @@ export interface TimelineItem {
   title: string
   subtitle?: string
   badge?: string
-  tone?: 'primary' | 'secondary' | 'neutral' | 'success' | 'warning' | 'danger'
+  tone?: 'primary' | 'secondary' | 'neutral' | 'success' | 'warning' | 'danger' | 'info'
   icon?: IconName
+  m3Shape?: M3ShapeName
   group?: string
 }
 
@@ -94,12 +97,21 @@ const resolvedGroups = computed<TimelineGroup[]>(() => {
           :disabled="!clickable"
           @click="clickable && emit('select', item)"
         >
-          <span class="vl-tl-bar shape-rect" aria-hidden="true" />
+          <VlShape
+            v-if="item.m3Shape"
+            :shape="item.m3Shape"
+            :tone="item.tone ?? tone"
+            variant="solid"
+            :size="16"
+            class="vl-tl-shape"
+          />
+          <span v-else class="vl-tl-bar shape-rect" aria-hidden="true" />
           <span class="vl-tl-time">{{ item.time }}</span>
           <VlIcon v-if="item.icon" :name="item.icon" :size="13" class="vl-tl-icon" />
           <span class="vl-tl-main">
             <strong class="vl-tl-title">{{ item.title }}</strong>
             <small v-if="item.subtitle" class="vl-tl-sub">{{ item.subtitle }}</small>
+            <slot name="content" :item="item" />
           </span>
           <span v-if="item.badge" class="vl-tl-badge shape-pill">{{ item.badge }}</span>
           <VlIcon v-if="clickable" name="chevron-right" :size="12" class="vl-tl-arrow" />
@@ -222,8 +234,16 @@ const resolvedGroups = computed<TimelineGroup[]>(() => {
   background-color: var(--accent-danger);
 }
 
+.vl-tl-row.it-info .vl-tl-bar {
+  background-color: var(--accent-info);
+}
+
 .vl-tl-row.it-neutral .vl-tl-bar {
   background-color: var(--divider-strong);
+}
+
+.vl-tl-shape {
+  flex-shrink: 0;
 }
 
 .vl-tl-time {

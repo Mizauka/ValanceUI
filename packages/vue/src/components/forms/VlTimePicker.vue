@@ -22,6 +22,8 @@ const props = withDefaults(
     embedded?: boolean
     disabled?: boolean
     teleport?: boolean
+    /** Force centered modal dialog presentation on all viewports */
+    dialog?: boolean
     /** On mobile viewports (<= 640px), defaults to opening a centered modal dialog */
     mobileMode?: 'dialog' | 'popover'
   }>(),
@@ -33,12 +35,15 @@ const props = withDefaults(
     embedded: false,
     disabled: false,
     teleport: true,
+    dialog: false,
     mobileMode: 'dialog',
   },
 )
 
 const { isPhone } = useViewportTier({ phoneMaxWidth: 640 })
-const isDialogMode = computed(() => !props.inline && props.mobileMode === 'dialog' && isPhone.value)
+const isDialogMode = computed(
+  () => !props.inline && (props.dialog || (props.mobileMode === 'dialog' && isPhone.value)),
+)
 
 const emit = defineEmits<{
   (e: 'update:modelValue', hhmm: string): void
@@ -457,6 +462,8 @@ onBeforeUnmount(() => {
                 class="vl-clock-svg"
                 viewBox="0 0 220 220"
                 role="slider"
+                data-no-drawer-gesture
+                data-no-header-drag
                 :aria-label="activeMode === 'hour' ? messages.timePicker.dialHourAria : messages.timePicker.dialMinuteAria"
                 :aria-valuenow="activeMode === 'hour' ? draftHour : draftMinute"
                 @pointerdown="onDialPointerDown"

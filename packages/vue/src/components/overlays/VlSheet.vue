@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import VlIconButton from '../primitives/VlIconButton.vue'
+import VlMotionOverlay from '../primitives/VlMotionOverlay.vue'
 import VlScrollArea from '../layout/VlScrollArea.vue'
 import { useBackHandler } from '../../composables/useBackNavigation'
 import { useLocale } from '../../composables/useLocale'
+import { vlRubberBand } from '../../styles/vlSpring'
+import { useFocusMemory, prefersReducedMotion } from '../../styles/motion'
 
 const { messages } = useLocale()
 
@@ -24,6 +27,8 @@ const props = withDefaults(
     contained?: boolean
     closeOnBackdrop?: boolean
     accentTone?: 'primary' | 'secondary'
+    /** Predictive back gesture progress [0, 1] when nested in a back-swipe host. */
+    backProgress?: number
   }>(),
   {
     title: '',
@@ -38,6 +43,7 @@ const props = withDefaults(
     contained: false,
     closeOnBackdrop: true,
     accentTone: 'primary',
+    backProgress: 0,
   },
 )
 
@@ -50,6 +56,7 @@ const emit = defineEmits<{
 
 const sheetRef = ref<HTMLElement | null>(null)
 const scrollAreaRef = ref<InstanceType<typeof VlScrollArea> | null>(null)
+const focusMem = useFocusMemory()
 const isDragging = ref(false)
 const dismissing = ref(false)
 const dragOffsetX = ref(0)
@@ -76,7 +83,18 @@ let bodyLockedAsInnerScroll = false
 let dismissFromOffset: { axis: 'X' | 'Y'; px: number } | null = null
 let activeAnimCleanup: (() => void) | null = null
 let settleRafId: number | null = null
+let moveRafId: number | null = null
+let lastMoveApplyMs = 0
+let pendingClientX = 0
+let pendingClientY = 0
 let spacerTimer: number | null = null
+
+function cancelMoveRaf() {
+  if (moveRafId !== null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(moveRafId)
+    moveRafId = null
+  }
+}
 
 const isExpandableBottom = computed(() => props.expandable && props.placement === 'bottom')
 const halfPx = computed(() => Math.round(hostViewportHeight.value * props.halfRatio))
@@ -196,6 +214,7 @@ watch(
   () => props.open,
   (isOpen) => {
     if (isOpen) {
+      focusMem.capture()
       syncViewportHeight()
       cancelSettleRaf()
       cancelSpacerTimer()
@@ -207,6 +226,11 @@ watch(
       isDragging.value = false
       dragOffsetX.value = 0
       dragOffsetY.value = 0
+      void nextTick(() => {
+        sheetRef.value?.focus({ preventScroll: true })
+      })
+    } else {
+      focusMem.restore()
     }
   },
 )
@@ -219,27 +243,44 @@ const currentExpandableY = computed(() => {
   return detentOffsetY(internalDetent.value)
 })
 
+const clampedBack = computed(() => Math.max(0, Math.min(1, props.backProgress ?? 0)))
+
 const sheetDynamicStyle = computed(() => {
   const base: Record<string, string> = {}
+  const bp = clampedBack.value
+  const reduced = prefersReducedMotion()
   if (props.placement === 'bottom') {
+    const bpY = !reduced && bp > 0 ? Math.round(bp * 28) : 0
+    const bpScale = !reduced && bp > 0 ? 1 - bp * 0.04 : 1
     if (props.expandable) {
       base.height = `${fullPx.value}px`
       base.maxHeight = `${fullPx.value}px`
-      base.transform = `translate3d(0, ${Math.round(currentExpandableY.value)}px, 0)`
-      if (isDragging.value) base.transition = 'none'
+      const y = Math.round(currentExpandableY.value) + bpY
+      base.transform =
+        bpScale < 1
+          ? `translate3d(0, ${y}px, 0) scale(${bpScale.toFixed(4)})`
+          : `translate3d(0, ${y}px, 0)`
+      if (isDragging.value || bp > 0) base.transition = 'none'
     } else {
       base.maxHeight = props.maxHeight
       if (dragOffsetY.value > 0 && (isDragging.value || dismissing.value || settleRafId !== null)) {
         base.transform = `translate3d(0, ${dragOffsetY.value}px, 0)`
         if (isDragging.value) base.transition = 'none'
+      } else if (bp > 0 && !reduced) {
+        base.transform = `translate3d(0, ${bpY}px, 0) scale(${bpScale.toFixed(4)})`
+        base.transition = 'none'
       }
     }
     base['--vl-sheet-max-w'] = props.maxWidth
   } else {
     base.width = props.width
+    const sign = props.placement === 'left' ? -1 : 1
     if (dragOffsetX.value !== 0 && (isDragging.value || dismissing.value || settleRafId !== null)) {
       base.transform = `translate3d(${dragOffsetX.value}px, 0, 0)`
       if (isDragging.value) base.transition = 'none'
+    } else if (bp > 0 && !reduced) {
+      base.transform = `translate3d(${Math.round(sign * bp * 32)}px, 0, 0) scale(${(1 - bp * 0.03).toFixed(4)})`
+      base.transition = 'none'
     }
   }
   return base
@@ -263,7 +304,13 @@ const footerDynamicStyle = computed(() => {
 })
 
 const backdropDragStyle = computed(() => {
-  if (!isDragging.value) return undefined
+  const bp = clampedBack.value
+  if (!isDragging.value) {
+    if (bp > 0) {
+      return { opacity: Math.max(0.05, 1 - bp * 0.65), transition: 'none' }
+    }
+    return undefined
+  }
   if (isExpandableBottom.value) {
     const downPastHalf = Math.max(0, currentExpandableY.value - halfOffsetY.value)
     if (downPastHalf <= 0) return undefined
@@ -418,7 +465,7 @@ function onAnimCancel() {
 function applyExpandableVerticalDrag(dy: number) {
   const rawY = dragStartYOffset + dy
   if (rawY < 0) {
-    dragY.value = Math.round(Math.max(-24, rawY * 0.15))
+    dragY.value = Math.round(vlRubberBand(rawY, 36))
   } else {
     dragY.value = Math.round(rawY)
   }
@@ -477,10 +524,12 @@ function settleExpandableVerticalDrag() {
 
 function onHandlePointerDown(e: PointerEvent) {
   if (e.button !== 0 || typeof window === 'undefined') return
+  cancelMoveRaf()
   cancelSettleRaf()
   cancelSpacerTimer()
   syncViewportHeight()
   isDragging.value = true
+  lastMoveApplyMs = 0
   dragStartX = e.clientX
   dragStartY = e.clientY
   dragLastX = e.clientX
@@ -501,31 +550,54 @@ function onHandlePointerDown(e: PointerEvent) {
   window.addEventListener('pointercancel', onHandlePointerUp)
 }
 
-function onHandlePointerMove(e: PointerEvent) {
-  if (!isDragging.value) return
-  if (e.cancelable) e.preventDefault()
-  const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
-  const dt = Math.max(1, now - dragLastTime)
+function applyHandleMove(clientX: number, clientY: number) {
   if (props.placement === 'bottom') {
-    const rawDy = e.clientY - dragStartY
-    dragVelocityY = (e.clientY - dragLastY) / dt
+    const rawDy = clientY - dragStartY
     if (isExpandableBottom.value) {
       applyExpandableVerticalDrag(rawDy)
     } else {
       dragOffsetY.value = Math.max(0, rawDy)
     }
   } else if (props.placement === 'left') {
-    const dx = Math.min(0, e.clientX - dragStartX)
-    dragVelocityX = (e.clientX - dragLastX) / dt
-    dragOffsetX.value = dx
+    dragOffsetX.value = Math.min(0, clientX - dragStartX)
   } else {
-    const dx = Math.max(0, e.clientX - dragStartX)
+    dragOffsetX.value = Math.max(0, clientX - dragStartX)
+  }
+}
+
+function onHandlePointerMove(e: PointerEvent) {
+  if (!isDragging.value) return
+  if (e.cancelable) e.preventDefault()
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
+  const dt = Math.max(1, now - dragLastTime)
+  if (props.placement === 'bottom') {
+    dragVelocityY = (e.clientY - dragLastY) / dt
+  } else {
     dragVelocityX = (e.clientX - dragLastX) / dt
-    dragOffsetX.value = dx
   }
   dragLastX = e.clientX
   dragLastY = e.clientY
   dragLastTime = now
+
+  pendingClientX = e.clientX
+  pendingClientY = e.clientY
+  if (
+    !e.isTrusted ||
+    lastMoveApplyMs === 0 ||
+    now - lastMoveApplyMs >= 4 ||
+    typeof requestAnimationFrame !== 'function'
+  ) {
+    cancelMoveRaf()
+    lastMoveApplyMs = now
+    applyHandleMove(pendingClientX, pendingClientY)
+  } else if (moveRafId === null) {
+    moveRafId = requestAnimationFrame(() => {
+      moveRafId = null
+      if (!isDragging.value) return
+      lastMoveApplyMs = typeof performance !== 'undefined' ? performance.now() : Date.now()
+      applyHandleMove(pendingClientX, pendingClientY)
+    })
+  }
 }
 
 function cleanupDrag() {
@@ -561,6 +633,10 @@ function finalizeNonExpandableDrag() {
 
 function onHandlePointerUp() {
   if (!isDragging.value) return
+  if (moveRafId !== null) {
+    cancelMoveRaf()
+    applyHandleMove(pendingClientX, pendingClientY)
+  }
   cleanupDrag()
   if (isExpandableBottom.value) {
     settleExpandableVerticalDrag()
@@ -682,6 +758,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearActiveAnim()
+  cancelMoveRaf()
   cancelSettleRaf()
   cancelSpacerTimer()
   cleanupDrag()
@@ -718,6 +795,7 @@ onBeforeUnmount(() => {
       <section
         v-if="open"
         ref="sheetRef"
+        tabindex="-1"
         class="vl-sheet shape-rect"
         :class="[`place-${placement}`, `t-${accentTone}`, { contained, expandable, dragging: isDragging }]"
         :style="sheetDynamicStyle"
@@ -725,6 +803,7 @@ onBeforeUnmount(() => {
         aria-modal="true"
         :aria-label="title"
       >
+        <VlMotionOverlay class="vl-sheet-overlay">
         <div
           class="vl-sheet-head shape-rect"
           @pointerdown="onHandlePointerDown"
@@ -783,6 +862,7 @@ onBeforeUnmount(() => {
         <footer v-if="$slots.footer" class="vl-sheet-footer shape-rect" :style="footerDynamicStyle">
           <slot name="footer" />
         </footer>
+        </VlMotionOverlay>
       </section>
     </Transition>
   </Teleport>
@@ -799,6 +879,19 @@ onBeforeUnmount(() => {
 .vl-sheet-backdrop.contained {
   position: absolute;
   z-index: 60;
+}
+
+.vl-sheet-overlay {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.vl-sheet:focus {
+  outline: none;
 }
 
 .vl-sheet {
@@ -976,33 +1069,7 @@ onBeforeUnmount(() => {
 }
 
 .vl-sheet-close-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: 0px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--bg-chip);
-  color: var(--text-secondary);
   flex-shrink: 0;
-  transition:
-    border-radius 0.22s var(--ease-decel),
-    background-color 0.14s var(--ease-decel),
-    color 0.14s var(--ease-decel);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .vl-sheet-close-btn:hover {
-    border-radius: 15px;
-    background-color: var(--accent-primary);
-    color: var(--accent-primary-ink);
-  }
-}
-
-.vl-sheet-close-btn:active {
-  border-radius: 15px;
-  background-color: var(--accent-primary-hover);
-  color: var(--accent-primary-ink);
 }
 
 .vl-sheet-scroll-wrap {

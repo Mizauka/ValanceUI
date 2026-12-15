@@ -25,6 +25,10 @@ export type BuiltinIconName =
   | 'settings'
   | 'expand'
   | 'collapse'
+  | 'maximize'
+  | 'window-minimize'
+  | 'window-maximize'
+  | 'window-restore'
   | 'arrow-left'
   | 'arrow-right'
   | 'arrow-up'
@@ -93,6 +97,8 @@ export type BuiltinIconName =
   | 'mail'
   | 'globe'
   | 'gesture'
+  | 'phone'
+  | 'undo'
 
 export type IconName = BuiltinIconName | (string & {})
 
@@ -216,7 +222,13 @@ export const ICON_REGISTRY: Record<string, IconNode[]> = {
   'arrow-right': [l(3, 8, 12.5, 8), p('M8.5 4L12.5 8L8.5 12', { 'stroke-width': 1.45 })],
   'arrow-up': [l(8, 13, 8, 3.5), p('M4 7.5L8 3.5L12 7.5', { 'stroke-width': 1.45 })],
   'arrow-down': [l(8, 3, 8, 12.5), p('M4 8.5L8 12.5L12 8.5', { 'stroke-width': 1.45 })],
-  reset: [p('M12.5 8A4.5 4.5 0 1 1 11.2 4.8'), p('M11.5 2V5.2H8.3')],
+  reset: [
+    p('M2.5 5.5V2.5H5.5'),
+    p('M10.5 2.5H13.5V5.5'),
+    p('M13.5 10.5V13.5H10.5'),
+    p('M5.5 13.5H2.5V10.5'),
+    c(8, 8, 1.5),
+  ],
   refresh: [p('M12.5 8A4.5 4.5 0 1 1 11.2 4.8'), p('M11.5 2V5.2H8.3')],
   curve: [
     p('M2 13.5H14', { 'stroke-width': 1.35 }),
@@ -253,6 +265,12 @@ export const ICON_REGISTRY: Record<string, IconNode[]> = {
   ],
   plus: [l(8, 3, 8, 13, { 'stroke-width': 1.6 }), l(3, 8, 13, 8, { 'stroke-width': 1.6 })],
   minus: [l(3, 8, 13, 8, { 'stroke-width': 1.6 })],
+  'window-minimize': [l(3, 8, 13, 8, { 'stroke-width': 1.35 })],
+  'window-maximize': [r(3, 3, 10, 10, { 'stroke-width': 1.35 })],
+  'window-restore': [
+    r(5, 3, 8, 8, { 'stroke-width': 1.35 }),
+    r(3, 5, 8, 8, { 'stroke-width': 1.35 }),
+  ],
   pill: [r(2.2, 5, 11.6, 6, { rx: 3 }), l(8, 5, 8, 11, { 'stroke-width': 1.35 })],
   edit: [p('M2.5 13.5H5.5L13 6L10 3L2.5 10.5V13.5Z', { 'stroke-width': 1.35 })],
   trash: [
@@ -483,6 +501,19 @@ export const ICON_REGISTRY: Record<string, IconNode[]> = {
     p('M8.5 5H13.5M11.5 2.8L13.8 5L11.5 7.2'),
     p('M5 8.8V13.2L8 11.4L11 13.2V8.8', { 'stroke-width': 1.3 }),
   ],
+  phone: [
+    p('M3.2 2.4H6.1L7.3 5.5L5.5 6.8C6.3 8.4 7.6 9.7 9.2 10.5L10.5 8.7L13.6 9.9V12.8C13.6 13.4 13.1 13.9 12.5 13.8C7.1 13.3 2.7 8.9 2.2 3.5C2.1 2.9 2.6 2.4 3.2 2.4Z', { 'stroke-width': 1.35 }),
+  ],
+  undo: [
+    p('M5.5 3.2L2.5 6.2L5.5 9.2', { 'stroke-width': 1.45 }),
+    p('M2.8 6.2H9.6C11.8 6.2 13.4 7.7 13.4 9.7C13.4 11.7 11.8 13.2 9.6 13.2H6.5', { 'stroke-width': 1.45 }),
+  ],
+  maximize: [
+    p('M9.5 2.5H13.5V6.5', { 'stroke-width': 1.45 }),
+    l(13.3, 2.7, 9.2, 6.8, { 'stroke-width': 1.45 }),
+    p('M6.5 13.5H2.5V9.5', { 'stroke-width': 1.45 }),
+    l(2.7, 13.3, 6.8, 9.2, { 'stroke-width': 1.45 }),
+  ],
 }
 
 export interface IconCategory {
@@ -499,7 +530,8 @@ export const ICON_CATEGORIES: IconCategory[] = [
       'home', 'menu', 'panel-left', 'panel-right', 'layout', 'compass',
       'chevron-right', 'chevron-left', 'chevron-down', 'chevron-up',
       'arrow-right', 'arrow-left', 'arrow-up', 'arrow-down',
-      'expand', 'collapse', 'external-link', 'link',
+      'expand', 'collapse', 'maximize', 'window-minimize', 'window-maximize',
+      'window-restore', 'external-link', 'link',
     ],
   },
   {
@@ -515,7 +547,7 @@ export const ICON_CATEGORIES: IconCategory[] = [
     label: '操作与交互',
     icons: [
       'search', 'plus', 'minus', 'edit', 'trash', 'copy', 'share', 'play',
-      'check', 'close', 'refresh', 'reset', 'download', 'upload', 'filter',
+      'check', 'close', 'refresh', 'reset', 'undo', 'download', 'upload', 'filter',
       'sort', 'pin', 'bookmark', 'send', 'more-horizontal', 'more-vertical',
       'gesture',
     ],
@@ -534,7 +566,7 @@ export const ICON_CATEGORIES: IconCategory[] = [
     label: '科学、设备与社交',
     icons: [
       'curve', 'clock', 'flask', 'calendar', 'biotech', 'pill',
-      'smartphone', 'tablet', 'monitor', 'globe', 'user', 'rss', 'github', 'mail',
+      'smartphone', 'tablet', 'monitor', 'phone', 'globe', 'user', 'rss', 'github', 'mail',
     ],
   },
 ]

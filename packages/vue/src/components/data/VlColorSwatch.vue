@@ -1,13 +1,19 @@
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useThemeMode } from '../../composables/useThemeMode'
 import { useToast } from '../../composables/useToast'
 import { useLocale } from '../../composables/useLocale'
+import { normalizeHex, pickInkForBackground } from '../../styles/colorEngine'
 
 const props = defineProps<{
   name: string
-  token: string
+  token?: string
+  hex?: string
   description?: string
+}>()
+
+const emit = defineEmits<{
+  (e: 'copied', payload: { token?: string; hex: string }): void
 }>()
 
 const { resolvedTheme, accentScheme } = useThemeMode()
@@ -17,7 +23,29 @@ const { messages } = useLocale()
 const swatchRef = ref<HTMLElement | null>(null)
 const computedHex = ref('')
 
+const resolvedHex = computed(() => {
+  if (props.hex) return normalizeHex(props.hex)
+  return computedHex.value
+})
+
+const blockStyle = computed(() => {
+  if (props.hex) {
+    const norm = normalizeHex(props.hex)
+    return {
+      backgroundColor: norm,
+      color: pickInkForBackground(norm),
+    }
+  }
+  return {
+    backgroundColor: props.token ? `var(${props.token})` : 'var(--bg-chip)',
+  }
+})
+
 function readColor() {
+  if (props.hex) {
+    computedHex.value = normalizeHex(props.hex)
+    return
+  }
   if (typeof window === 'undefined' || !swatchRef.value) return
   const rgb = window.getComputedStyle(swatchRef.value).backgroundColor
   const m = rgb.match(/\d+/g)
@@ -32,20 +60,21 @@ function readColor() {
 }
 
 async function copyToken() {
-  const val = `var(${props.token})`
+  const val = props.token ? `var(${props.token})` : resolvedHex.value
   try {
     await navigator.clipboard?.writeText(val)
-    toast.success(messages.value.colorSwatch.copied(val, computedHex.value))
+    toast.success(messages.value.colorSwatch.copied(val, resolvedHex.value))
   } catch {
-    toast.info(`${val} · ${computedHex.value}`)
+    toast.info(`${val} · ${resolvedHex.value}`)
   }
+  emit('copied', { token: props.token, hex: resolvedHex.value })
 }
 
 onMounted(() => {
   readColor()
 })
 
-watch([resolvedTheme, accentScheme], () => {
+watch([resolvedTheme, accentScheme, () => props.hex, () => props.token], () => {
   setTimeout(readColor, 30)
 })
 </script>
@@ -55,12 +84,12 @@ watch([resolvedTheme, accentScheme], () => {
     <span
       ref="swatchRef"
       class="vl-swatch-block shape-rect"
-      :style="{ backgroundColor: `var(${token})` }"
+      :style="blockStyle"
     />
     <span class="vl-swatch-meta">
       <strong class="vl-swatch-name">{{ name }}</strong>
-      <code class="vl-swatch-token">{{ token }}</code>
-      <span class="vl-swatch-hex">{{ computedHex || '—' }}</span>
+      <code v-if="token" class="vl-swatch-token">{{ token }}</code>
+      <span class="vl-swatch-hex">{{ resolvedHex || '—' }}</span>
       <span v-if="description" class="vl-swatch-desc">{{ description }}</span>
     </span>
   </button>

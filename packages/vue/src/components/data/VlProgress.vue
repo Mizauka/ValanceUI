@@ -8,18 +8,21 @@ const MORPH_MILESTONES: M3ShapeName[] = ['circle', 'cookie-4', 'clover-4', 'sunn
 const props = withDefaults(
   defineProps<{
     value?: number
+    max?: number
     variant?: 'linear' | 'ring' | 'morph'
     shape?: 'pill' | 'rect'
-    tone?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger'
+    tone?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'info' | 'neutral'
     height?: number
     ringSize?: number
     ringStroke?: number
     indeterminate?: boolean
     showLabel?: boolean
+    label?: string
     morphShapes?: M3ShapeName[]
   }>(),
   {
     value: 0,
+    max: 100,
     variant: 'linear',
     shape: 'pill',
     tone: 'primary',
@@ -31,7 +34,10 @@ const props = withDefaults(
   },
 )
 
-const clamped = computed(() => Math.max(0, Math.min(100, props.value)))
+const clamped = computed(() => {
+  const denom = props.max > 0 ? props.max : 100
+  return Math.max(0, Math.min(100, (props.value / denom) * 100))
+})
 const radius = computed(() => Math.max(4, (props.ringSize - props.ringStroke) / 2))
 const circumference = computed(() => 2 * Math.PI * radius.value)
 const dashOffset = computed(() => circumference.value * (1 - clamped.value / 100))
@@ -53,12 +59,18 @@ const determinateMorph = computed<{ from: M3ShapeName; to: M3ShapeName; t: numbe
   <div
     v-if="variant === 'linear'"
     class="vl-progress-linear-wrap"
-    :class="`t-${tone}`"
+    :class="[`t-${tone}`, { 'has-header': Boolean(label) }]"
     role="progressbar"
     :aria-valuenow="indeterminate ? undefined : Math.round(clamped)"
     aria-valuemin="0"
-    aria-valuemax="100"
+    :aria-valuemax="100"
   >
+    <div v-if="label" class="vl-progress-header">
+      <span class="vl-progress-title">{{ label }}</span>
+      <span v-if="showLabel && !indeterminate" class="vl-progress-label">
+        {{ Math.round(clamped) }}%
+      </span>
+    </div>
     <div
       class="vl-progress-track"
       :class="shape === 'rect' ? 'shape-rect' : 'shape-pill'"
@@ -70,7 +82,7 @@ const determinateMorph = computed<{ from: M3ShapeName; to: M3ShapeName; t: numbe
         :style="indeterminate ? undefined : { width: `${clamped}%` }"
       />
     </div>
-    <span v-if="showLabel && !indeterminate" class="vl-progress-label">
+    <span v-if="!label && showLabel && !indeterminate" class="vl-progress-label">
       {{ Math.round(clamped) }}%
     </span>
   </div>
@@ -166,6 +178,25 @@ const determinateMorph = computed<{ from: M3ShapeName; to: M3ShapeName; t: numbe
   width: 100%;
 }
 
+.vl-progress-linear-wrap.has-header {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
+
+.vl-progress-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vl-progress-title {
+  font-size: var(--ui-font-sm);
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
 .vl-progress-track {
   position: relative;
   flex: 1;
@@ -211,6 +242,14 @@ const determinateMorph = computed<{ from: M3ShapeName; to: M3ShapeName; t: numbe
 
 .t-danger .vl-progress-fill {
   background-color: var(--accent-danger);
+}
+
+.t-info .vl-progress-fill {
+  background-color: var(--accent-info);
+}
+
+.t-neutral .vl-progress-fill {
+  background-color: var(--text-primary);
 }
 
 .vl-progress-label {
@@ -292,6 +331,14 @@ const determinateMorph = computed<{ from: M3ShapeName; to: M3ShapeName; t: numbe
 
 .t-danger .vl-ring-fg {
   stroke: var(--accent-danger);
+}
+
+.t-info .vl-ring-fg {
+  stroke: var(--accent-info);
+}
+
+.t-neutral .vl-ring-fg {
+  stroke: var(--text-primary);
 }
 
 .vl-ring-label {

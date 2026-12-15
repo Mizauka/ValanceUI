@@ -4,6 +4,7 @@ import VlIcon from '../icons/VlIcon.vue'
 import type { IconName } from '../icons/iconRegistry'
 import VlScrollArea from '../layout/VlScrollArea.vue'
 import { useLocale } from '../../composables/useLocale'
+import { useFocusMemory } from '../../styles/motion'
 
 const { messages } = useLocale()
 
@@ -56,6 +57,30 @@ const query = ref('')
 const highlightedIndex = ref(-1)
 const floatingStyle = ref<Record<string, string>>({})
 const dropDirection = ref<'down' | 'up'>('down')
+const optionRefs = ref<(HTMLButtonElement | null)[]>([])
+const highlightStyle = ref<Record<string, string> | null>(null)
+const focusMem = useFocusMemory()
+
+function setOptionRef(el: unknown, idx: number) {
+  optionRefs.value[idx] = el as HTMLButtonElement | null
+}
+
+function updateHighlightPill() {
+  const idx = highlightedIndex.value
+  const el = idx >= 0 ? optionRefs.value[idx] : null
+  if (!el) {
+    highlightStyle.value = null
+    return
+  }
+  highlightStyle.value = {
+    transform: `translate3d(0, ${el.offsetTop}px, 0)`,
+    height: `${el.offsetHeight}px`,
+  }
+}
+
+watch([highlightedIndex, open, () => props.options.length], () => {
+  nextTick(updateHighlightPill)
+})
 
 const isClient = typeof window !== 'undefined'
 
@@ -120,6 +145,7 @@ function updatePosition() {
 
 function openMenu() {
   if (props.disabled) return
+  focusMem.capture()
   open.value = true
   query.value = ''
   const idx = filteredOptions.value.findIndex(
@@ -129,6 +155,7 @@ function openMenu() {
   updatePosition()
   nextTick(() => {
     updatePosition()
+    updateHighlightPill()
     if (props.searchable) searchInputRef.value?.focus()
   })
 }
@@ -138,7 +165,10 @@ function closeMenu(restoreFocus = false) {
   open.value = false
   query.value = ''
   if (restoreFocus) {
-    triggerRef.value?.focus()
+    focusMem.restore()
+    if (typeof document !== 'undefined' && document.activeElement !== triggerRef.value) {
+      triggerRef.value?.focus()
+    }
   }
 }
 
@@ -304,36 +334,46 @@ onBeforeUnmount(() => {
               {{ emptyText ?? messages.select.emptyText }}
             </div>
 
-            <button
-              v-for="(opt, idx) in filteredOptions"
-              :key="String(opt.value)"
-              type="button"
-              role="option"
-              class="vl-select-option shape-rect"
-              :class="{
-                selected: selectedOption && String(selectedOption.value) === String(opt.value),
-                highlighted: idx === highlightedIndex,
-                disabled: opt.disabled,
-              }"
-              :aria-selected="Boolean(selectedOption && String(selectedOption.value) === String(opt.value))"
-              :disabled="opt.disabled"
-              @mouseenter="highlightedIndex = idx"
-              @click="selectOption(opt)"
-            >
-              <span class="vl-opt-bar shape-rect" aria-hidden="true" />
-              <VlIcon v-if="opt.icon" :name="opt.icon" :size="14" class="vl-opt-icon" />
-              <span class="vl-opt-body">
-                <span class="vl-opt-label">{{ opt.label }}</span>
-                <span v-if="opt.description" class="vl-opt-desc">{{ opt.description }}</span>
-              </span>
-              <span v-if="opt.badge" class="vl-opt-badge shape-pill">{{ opt.badge }}</span>
-              <VlIcon
-                v-if="selectedOption && String(selectedOption.value) === String(opt.value)"
-                name="check"
-                :size="13"
-                class="vl-opt-check"
+            <div v-else class="vl-select-options-stage">
+              <span
+                v-if="highlightStyle"
+                class="vl-select-hover-band"
+                :style="highlightStyle"
+                aria-hidden="true"
               />
-            </button>
+              <button
+                v-for="(opt, idx) in filteredOptions"
+                :key="String(opt.value)"
+                :ref="(el) => setOptionRef(el, idx)"
+                type="button"
+                role="option"
+                class="vl-select-option shape-rect"
+                :class="{
+                  selected: selectedOption && String(selectedOption.value) === String(opt.value),
+                  highlighted: idx === highlightedIndex,
+                  disabled: opt.disabled,
+                }"
+                :style="idx < 8 ? { '--vl-opt-delay': `${idx * 18}ms` } : undefined"
+                :aria-selected="Boolean(selectedOption && String(selectedOption.value) === String(opt.value))"
+                :disabled="opt.disabled"
+                @mouseenter="highlightedIndex = idx"
+                @click="selectOption(opt)"
+              >
+                <span class="vl-opt-bar shape-rect" aria-hidden="true" />
+                <VlIcon v-if="opt.icon" :name="opt.icon" :size="14" class="vl-opt-icon" />
+                <span class="vl-opt-body">
+                  <span class="vl-opt-label">{{ opt.label }}</span>
+                  <span v-if="opt.description" class="vl-opt-desc">{{ opt.description }}</span>
+                </span>
+                <span v-if="opt.badge" class="vl-opt-badge shape-pill">{{ opt.badge }}</span>
+                <VlIcon
+                  v-if="selectedOption && String(selectedOption.value) === String(opt.value)"
+                  name="check"
+                  :size="13"
+                  class="vl-opt-check"
+                />
+              </button>
+            </div>
           </VlScrollArea>
         </div>
       </Transition>
@@ -539,8 +579,26 @@ onBeforeUnmount(() => {
   color: var(--text-muted);
 }
 
+.vl-select-options-stage {
+  position: relative;
+}
+
+.vl-select-hover-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  background-color: var(--bg-hover);
+  pointer-events: none;
+  z-index: 0;
+  transition:
+    transform 0.16s var(--ease-decel),
+    height 0.16s var(--ease-decel);
+}
+
 .vl-select-option {
   position: relative;
+  z-index: 1;
   width: 100%;
   min-height: var(--ui-row-height);
   padding: 5px 12px 5px 10px;
@@ -552,9 +610,22 @@ onBeforeUnmount(() => {
   color: var(--text-primary);
   background: transparent;
   cursor: pointer;
+  animation: vl-select-opt-in 0.18s var(--ease-decel) both;
+  animation-delay: var(--vl-opt-delay, 0ms);
   transition:
     background-color 0.12s var(--ease-decel),
     color 0.12s var(--ease-decel);
+}
+
+@keyframes vl-select-opt-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .vl-select-option + .vl-select-option {

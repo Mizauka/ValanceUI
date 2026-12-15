@@ -45,7 +45,7 @@ const props = withDefaults(
     dualMode: false,
     dualSideRatio: 0.4,
     minDualSidePx: 210,
-    maxDualSideRatio: 0.65,
+    maxDualSideRatio: 0.62,
     defaultDualSideRatio: 0.4,
     hasLeft: true,
     hasRight: true,
@@ -119,7 +119,7 @@ const leftSash = useSplitResize({
     const clampedPx = Math.max(activeMin, nextPx)
     if (props.dualMode) {
       const ratio = Math.max(
-        0.2,
+        0.28,
         Math.min(props.maxDualSideRatio, clampedPx / getDualAvailableWidth()),
       )
       emit('update:dualSideRatio', Math.round(ratio * 1000) / 1000)
@@ -151,7 +151,7 @@ const rightSash = useSplitResize({
     const clampedPx = Math.max(activeMin, nextPx)
     if (props.dualMode) {
       const ratio = Math.max(
-        0.2,
+        0.28,
         Math.min(props.maxDualSideRatio, clampedPx / getDualAvailableWidth()),
       )
       emit('update:dualSideRatio', Math.round(ratio * 1000) / 1000)
@@ -312,9 +312,9 @@ defineExpose({
   overflow: hidden;
   opacity: 1;
   transition:
-    width 0.36s var(--ease-nonlinear),
-    min-width 0.36s var(--ease-nonlinear),
-    opacity 0.28s var(--ease-nonlinear);
+    width 0.3s var(--ease-nonlinear),
+    min-width 0.3s var(--ease-nonlinear),
+    opacity 0.24s var(--ease-nonlinear);
 }
 
 .vl-split-pane.no-transition,

@@ -2,10 +2,19 @@ import { ref, readonly } from 'vue'
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'error'
 
+export interface ToastActionOptions {
+  actionLabel?: string
+  onAction?: () => void
+  bottomOffset?: string
+}
+
 export interface ToastMessage {
   id: number
   text: string
   tone: ToastTone
+  actionLabel?: string
+  onAction?: () => void
+  bottomOffset?: string
 }
 
 const currentToast = ref<ToastMessage | null>(null)
@@ -21,9 +30,21 @@ export function useToast() {
     currentToast.value = null
   }
 
-  function show(text: string, tone: ToastTone = 'info', duration = 2600): void {
+  function show(
+    text: string,
+    tone: ToastTone = 'info',
+    duration = 2400,
+    options?: ToastActionOptions,
+  ): void {
     if (timer) clearTimeout(timer)
-    currentToast.value = { id: nextId++, text, tone }
+    currentToast.value = {
+      id: nextId++,
+      text,
+      tone,
+      actionLabel: options?.actionLabel,
+      onAction: options?.onAction,
+      bottomOffset: options?.bottomOffset,
+    }
     timer = setTimeout(() => {
       currentToast.value = null
       timer = null
@@ -33,10 +54,14 @@ export function useToast() {
   return {
     toast: readonly(currentToast),
     show,
-    info: (text: string, duration?: number) => show(text, 'info', duration),
-    success: (text: string, duration?: number) => show(text, 'success', duration),
-    warning: (text: string, duration?: number) => show(text, 'warning', duration ?? 3200),
-    error: (text: string, duration?: number) => show(text, 'error', duration ?? 3600),
+    info: (text: string, duration?: number, options?: ToastActionOptions) =>
+      show(text, 'info', duration ?? 2400, options),
+    success: (text: string, duration?: number, options?: ToastActionOptions) =>
+      show(text, 'success', duration ?? 2400, options),
+    warning: (text: string, duration?: number, options?: ToastActionOptions) =>
+      show(text, 'warning', duration ?? 3200, options),
+    error: (text: string, duration?: number, options?: ToastActionOptions) =>
+      show(text, 'error', duration ?? 3600, options),
     dismiss,
   }
 }

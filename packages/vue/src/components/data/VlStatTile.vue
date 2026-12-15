@@ -11,8 +11,8 @@ withDefaults(
     value: string | number
     subtitle?: string
     badge?: string
-    tone?: 'primary' | 'secondary' | 'neutral'
-    badgeTone?: 'primary' | 'secondary' | 'neutral' | 'success'
+    tone?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'info' | 'neutral'
+    badgeTone?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'info' | 'neutral'
     m3Shape?: M3ShapeName
     icon?: IconName
   }>(),
@@ -73,6 +73,22 @@ withDefaults(
 
 .vl-stat-accent.t-secondary {
   background-color: var(--accent-secondary);
+}
+
+.vl-stat-accent.t-success {
+  background-color: var(--accent-success);
+}
+
+.vl-stat-accent.t-warning {
+  background-color: var(--accent-warning);
+}
+
+.vl-stat-accent.t-danger {
+  background-color: var(--accent-danger);
+}
+
+.vl-stat-accent.t-info {
+  background-color: var(--accent-info);
 }
 
 .vl-stat-accent.t-neutral {

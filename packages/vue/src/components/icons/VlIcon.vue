@@ -7,10 +7,12 @@ const props = withDefaults(
     name: IconName
     size?: number
     spin?: boolean
+    color?: string
   }>(),
   {
     size: 16,
     spin: false,
+    color: undefined,
   },
 )
 
@@ -23,8 +25,11 @@ const nodes = computed(() => ICON_REGISTRY[props.name] ?? ICON_REGISTRY['help-ci
     :class="{ 'is-spin': spin }"
     :width="size"
     :height="size"
+    :style="color ? { color } : undefined"
     viewBox="0 0 16 16"
     fill="none"
+    stroke-linecap="round"
+    stroke-linejoin="round"
     xmlns="http://www.w3.org/2000/svg"
     aria-hidden="true"
   >

@@ -7,21 +7,28 @@ import {
   PRIDE_PALETTES,
   STANDARD_PALETTES,
   generateMonetPalette,
+  getPaletteById,
   normalizeHex,
   type MonetHarmonyMode,
+  type SurfaceMode,
 } from '../../styles/colorEngine'
 import VlIcon from '../icons/VlIcon.vue'
+import VlSegmentedControl from './VlSegmentedControl.vue'
 
 withDefaults(
   defineProps<{
     compact?: boolean
     showMonet?: boolean
     showPride?: boolean
+    showSurfaceMode?: boolean
+    showSystemAccent?: boolean
   }>(),
   {
     compact: false,
     showMonet: true,
     showPride: true,
+    showSurfaceMode: true,
+    showSystemAccent: true,
   },
 )
 
@@ -29,8 +36,14 @@ const {
   paletteId,
   monetSeed,
   monetHarmony,
+  monetFollowSystem,
+  systemAccentHex,
+  effectiveMonetSeed,
+  surfaceMode,
   setPalette,
+  setSurfaceMode,
   setMonetSeed,
+  setMonetFollowSystem,
   setMonetHarmony,
 } = useThemeMode()
 const { messages } = useLocale()
@@ -57,8 +70,22 @@ watch(monetSeed, (v) => {
 })
 
 const monetPreview = computed(() =>
-  generateMonetPalette(monetSeed.value, monetHarmony.value),
+  generateMonetPalette(effectiveMonetSeed.value, monetHarmony.value),
 )
+
+const resolvedStandardPalettes = computed(() =>
+  STANDARD_PALETTES.map((p) => getPaletteById(p.id, effectiveMonetSeed.value, monetHarmony.value)),
+)
+
+const resolvedPridePalettes = computed(() =>
+  PRIDE_PALETTES.map((p) => getPaletteById(p.id, effectiveMonetSeed.value, monetHarmony.value)),
+)
+
+const SURFACE_MODE_OPTIONS: { value: SurfaceMode; label: string }[] = [
+  { value: 'monet', label: 'Monet' },
+  { value: 'simple', label: 'Simple' },
+  { value: 'oled', label: 'OLED' },
+]
 
 const MONET_SWATCHES = ['#F9841A', '#4282E8', '#E35B69', '#2F9C76', '#826AE8', '#E06388']
 
@@ -93,7 +120,7 @@ function selectHarmony(mode: MonetHarmonyMode, event: MouseEvent) {
       </div>
       <div class="vl-pp-grid" :class="{ 'cols-2': compact, 'cols-3': !compact }">
         <button
-          v-for="pal in STANDARD_PALETTES"
+          v-for="pal in resolvedStandardPalettes"
           :key="pal.id"
           type="button"
           class="vl-pal-card shape-rect"
@@ -119,6 +146,31 @@ function selectHarmony(mode: MonetHarmonyMode, event: MouseEvent) {
             <small v-if="!compact" class="vl-pal-sub">{{ palSubtitle(pal.id, pal.subtitle) }}</small>
           </span>
           <VlIcon v-if="paletteId === pal.id" name="check" :size="12" class="vl-pal-check" />
+        </button>
+      </div>
+      <div v-if="showMonet && showSystemAccent" class="vl-pp-special-row">
+        <button
+          type="button"
+          class="vl-pal-special-card shape-rect"
+          :class="{ active: paletteId === 'monet' && monetFollowSystem }"
+          @click="setMonetFollowSystem(true, $event)"
+        >
+          <VlIcon name="monitor" :size="13" class="vl-pal-special-icon" />
+          <span class="vl-pal-name">{{ messages.palettePicker.systemPaletteTitle }}</span>
+          <span
+            class="vl-pal-dot shape-circle"
+            :style="{ backgroundColor: systemAccentHex ?? effectiveMonetSeed }"
+          />
+        </button>
+        <button
+          type="button"
+          class="vl-pal-special-card shape-rect"
+          :class="{ active: paletteId === 'monet' && !monetFollowSystem }"
+          @click="setMonetSeed(monetSeed, monetHarmony, $event)"
+        >
+          <VlIcon name="palette" :size="13" class="vl-pal-special-icon" />
+          <span class="vl-pal-name">{{ messages.palettePicker.customPaletteTitle }}</span>
+          <span class="vl-pal-dot shape-circle" :style="{ backgroundColor: monetSeed }" />
         </button>
       </div>
     </section>
@@ -225,7 +277,7 @@ function selectHarmony(mode: MonetHarmonyMode, event: MouseEvent) {
       </div>
       <div class="vl-pp-grid" :class="{ 'cols-2': compact, 'cols-3': !compact }">
         <button
-          v-for="pal in PRIDE_PALETTES"
+          v-for="pal in resolvedPridePalettes"
           :key="pal.id"
           type="button"
           class="vl-pal-card vl-pride-card shape-rect"
@@ -248,6 +300,22 @@ function selectHarmony(mode: MonetHarmonyMode, event: MouseEvent) {
           <VlIcon v-if="paletteId === pal.id" name="check" :size="12" class="vl-pal-check" />
         </button>
       </div>
+    </section>
+
+    <!-- Surface Background Mode (Monet / Simple / OLED) -->
+    <section v-if="showSurfaceMode" class="vl-pp-sec">
+      <div class="vl-pp-head">
+        <span class="vl-pp-title">{{ messages.palettePicker.surfaceModeTitle }}</span>
+      </div>
+      <VlSegmentedControl
+        :model-value="surfaceMode"
+        :options="SURFACE_MODE_OPTIONS"
+        variant="morph-grid"
+        :columns="3"
+        full-width
+        size="sm"
+        @select="(mode, ev) => setSurfaceMode(mode, ev)"
+      />
     </section>
   </div>
 </template>
@@ -335,6 +403,48 @@ function selectHarmony(mode: MonetHarmonyMode, event: MouseEvent) {
 .vl-pal-card.active {
   border-color: var(--accent-primary);
   background-color: var(--accent-primary-soft);
+}
+
+.vl-pp-special-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.vl-pal-special-card {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 6px 10px;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--divider-hairline);
+  text-align: left;
+  transition:
+    background-color 0.18s var(--ease-standard),
+    border-color 0.18s var(--ease-standard);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vl-pal-special-card:hover {
+    background-color: var(--bg-hover);
+    border-color: var(--divider-strong);
+  }
+}
+
+.vl-pal-special-card.active {
+  border-color: var(--accent-primary);
+  background-color: var(--accent-primary-soft);
+}
+
+.vl-pal-special-icon {
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.vl-pal-special-card .vl-pal-name {
+  flex: 1;
+  min-width: 0;
 }
 
 .vl-pal-bar {

@@ -52,6 +52,12 @@ const initial = parseIsoDate(props.modelValue)
 const viewYear = ref(initial?.y ?? now.getFullYear())
 const viewMonth = ref(initial?.m ?? now.getMonth() + 1)
 const pickerMode = ref<'days' | 'months'>('days')
+const pageDir = ref<1 | -1>(1)
+
+function stepYear(delta: number) {
+  pageDir.value = delta >= 0 ? 1 : -1
+  viewYear.value += delta
+}
 
 watch(
   () => props.modelValue,
@@ -144,6 +150,7 @@ const dayCells = computed<DayCell[]>(() => {
 })
 
 function stepMonth(delta: number) {
+  pageDir.value = delta >= 0 ? 1 : -1
   let y = viewYear.value
   let m = viewMonth.value + delta
   if (m < 1) {
@@ -199,7 +206,7 @@ function jumpToday() {
         class="vl-cal-nav shape-circle"
         :aria-label="messages.calendar.prevYear"
         :title="messages.calendar.prevYear"
-        @click="viewYear--"
+        @click="stepYear(-1)"
       >
         <VlIcon name="chevron-left" :size="12" />
       </button>
@@ -220,7 +227,12 @@ function jumpToday() {
         @click="pickerMode = pickerMode === 'days' ? 'months' : 'days'"
       >
         <span>{{ messages.calendar.formatYearMonth(viewYear, viewMonth) }}</span>
-        <VlIcon name="chevron-down" :size="11" />
+        <VlIcon
+          name="chevron-down"
+          :size="11"
+          class="vl-cal-title-caret"
+          :class="{ flipped: pickerMode === 'months' }"
+        />
       </button>
 
       <button
@@ -238,52 +250,56 @@ function jumpToday() {
         class="vl-cal-nav shape-circle"
         :aria-label="messages.calendar.nextYear"
         :title="messages.calendar.nextYear"
-        @click="viewYear++"
+        @click="stepYear(1)"
       >
         <VlIcon name="chevron-right" :size="12" />
       </button>
     </div>
 
-    <!-- Month Switcher Matrix / Day Matrix with Smooth Mode Transition -->
-    <Transition name="panel-fade" mode="out-in">
-      <div v-if="pickerMode === 'months'" key="cal-months" class="vl-cal-months">
-        <button
-          v-for="(label, idx) in monthNames"
-          :key="label"
-          type="button"
-          class="vl-cal-month-btn shape-pill"
-          :class="{ active: idx + 1 === viewMonth }"
-          @click="selectMonth(idx + 1)"
-        >
-          {{ label }}
-        </button>
-      </div>
-
-      <div v-else key="cal-days" class="vl-cal-days-stage">
-        <div class="vl-cal-weekdays">
-          <span v-for="wd in weekdays" :key="wd" class="vl-cal-wd">{{ wd }}</span>
-        </div>
-
-        <div class="vl-cal-grid">
+    <!-- Stationary body stage prevents dialog height jumps across days/months & pagination -->
+    <div class="vl-cal-stage">
+      <Transition name="panel-fade" mode="out-in">
+        <div v-if="pickerMode === 'months'" :key="`m-${viewYear}`" class="vl-cal-months">
           <button
-            v-for="cell in dayCells"
-            :key="cell.iso"
+            v-for="(label, idx) in monthNames"
+            :key="label"
             type="button"
-            class="vl-cal-cell"
-            :class="[
-              cell.isSelected ? 'shape-circle is-selected' : cell.isToday ? 'shape-circle is-today' : 'shape-rect',
-              { 'is-muted': !cell.inMonth, 'is-disabled': cell.disabled },
-            ]"
-            :disabled="cell.disabled"
-            :aria-label="cell.iso"
-            :aria-pressed="cell.isSelected"
-            @click="selectDay(cell)"
+            class="vl-cal-month-btn shape-pill"
+            :class="{ active: idx + 1 === viewMonth }"
+            @click="selectMonth(idx + 1)"
           >
-            {{ cell.day }}
+            {{ label }}
           </button>
         </div>
-      </div>
-    </Transition>
+
+        <div v-else key="cal-days" class="vl-cal-days-stage">
+          <div class="vl-cal-weekdays">
+            <span v-for="wd in weekdays" :key="wd" class="vl-cal-wd">{{ wd }}</span>
+          </div>
+
+          <Transition :name="pageDir > 0 ? 'vl-slide-h-next' : 'vl-slide-h-prev'" mode="out-in">
+            <div :key="`${viewYear}-${viewMonth}`" class="vl-cal-grid">
+              <button
+                v-for="cell in dayCells"
+                :key="cell.iso"
+                type="button"
+                class="vl-cal-cell"
+                :class="[
+                  cell.isSelected ? 'shape-circle is-selected' : cell.isToday ? 'shape-circle is-today' : 'shape-rect',
+                  { 'is-muted': !cell.inMonth, 'is-disabled': cell.disabled },
+                ]"
+                :disabled="cell.disabled"
+                :aria-label="cell.iso"
+                :aria-pressed="cell.isSelected"
+                @click="selectDay(cell)"
+              >
+                {{ cell.day }}
+              </button>
+            </div>
+          </Transition>
+        </div>
+      </Transition>
+    </div>
 
     <div v-if="showToday" class="vl-cal-foot">
       <span class="vl-cal-sel-readout">{{ modelValue || messages.calendar.unselected }}</span>
@@ -319,8 +335,8 @@ function jumpToday() {
 }
 
 .vl-cal-nav {
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -340,7 +356,7 @@ function jumpToday() {
 .vl-cal-title {
   flex: 1;
   min-width: 0;
-  height: 26px;
+  height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -350,6 +366,21 @@ function jumpToday() {
   color: var(--text-primary);
   background-color: var(--bg-surface);
   font-variant-numeric: tabular-nums;
+}
+
+.vl-cal-title-caret {
+  transition: transform 0.22s var(--ease-decel);
+}
+
+.vl-cal-title-caret.flipped {
+  transform: rotate(180deg);
+}
+
+.vl-cal-stage {
+  min-height: 244px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .vl-cal-weekdays {

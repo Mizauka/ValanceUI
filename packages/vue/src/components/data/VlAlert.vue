@@ -8,7 +8,7 @@ const { messages } = useLocale()
 
 const props = withDefaults(
   defineProps<{
-    tone?: 'primary' | 'secondary' | 'info' | 'tip' | 'success' | 'warning' | 'danger'
+    tone?: 'primary' | 'secondary' | 'info' | 'tip' | 'success' | 'warning' | 'danger' | 'neutral'
     title?: string
     icon?: IconName
     closable?: boolean
@@ -31,6 +31,7 @@ const defaultIconMap: Record<string, IconName> = {
   success: 'check-circle',
   warning: 'warning',
   danger: 'alert-circle',
+  neutral: 'info',
 }
 
 const resolvedIcon = computed(() => props.icon ?? defaultIconMap[props.tone] ?? 'info')
@@ -171,5 +172,15 @@ const resolvedIcon = computed(() => props.icon ?? defaultIconMap[props.tone] ?? 
 .vl-alert.t-danger .vl-alert-icon,
 .vl-alert.t-danger .vl-alert-title {
   color: var(--accent-danger-text);
+}
+
+.vl-alert.t-neutral {
+  border-left-color: var(--divider-strong);
+  background-color: var(--bg-chip);
+}
+
+.vl-alert.t-neutral .vl-alert-icon,
+.vl-alert.t-neutral .vl-alert-title {
+  color: var(--text-primary);
 }
 </style>

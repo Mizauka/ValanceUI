@@ -63,7 +63,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="vl-slider" :class="[`t-${tone}`, { 'is-disabled': disabled, 'is-dragging': dragging }]">
+  <div
+    class="vl-slider"
+    :class="[`t-${tone}`, { 'is-disabled': disabled, 'is-dragging': dragging }]"
+    data-no-drawer-gesture
+    data-no-header-drag
+  >
     <div v-if="label || showValue" class="vl-slider-head">
       <span v-if="label" class="vl-slider-label">{{ label }}</span>
       <span v-if="showValue" class="vl-slider-val">{{ modelValue }}{{ unit }}</span>
@@ -120,6 +125,15 @@ onBeforeUnmount(() => {
   font-weight: 800;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
+  transition: color 0.14s var(--ease-decel);
+}
+
+.vl-slider.t-primary.is-dragging .vl-slider-val {
+  color: var(--accent-primary-text);
+}
+
+.vl-slider.t-secondary.is-dragging .vl-slider-val {
+  color: var(--accent-secondary-text);
 }
 
 .vl-slider-rail-wrap {

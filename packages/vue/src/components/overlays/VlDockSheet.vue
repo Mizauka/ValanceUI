@@ -5,8 +5,16 @@ import VlButton from '../primitives/VlButton.vue'
 import type { IconName } from '../icons/iconRegistry'
 import VlScrollArea from '../layout/VlScrollArea.vue'
 import VlBottomDock, { type BottomDockItem } from '../navigation/VlBottomDock.vue'
+import VlMotionOverlay from '../primitives/VlMotionOverlay.vue'
 import { useBackHandler } from '../../composables/useBackNavigation'
 import { useLocale } from '../../composables/useLocale'
+import { useFocusMemory } from '../../styles/motion'
+import { vlRubberBand } from '../../styles/vlSpring'
+import {
+  useDockStyle,
+  vlConcentricFloatingTopRadius,
+  type VlDockStyle,
+} from './vlDockSheetMetrics'
 
 const { messages } = useLocale()
 
@@ -34,6 +42,7 @@ const props = withDefaults(
     halfRatio?: number
     fullRatio?: number
     floating?: boolean
+    dockStyle?: VlDockStyle
     contained?: boolean
     title?: string
     badge?: string
@@ -49,18 +58,29 @@ const props = withDefaults(
     dockMargin: 12,
     halfRatio: 0.58,
     fullRatio: 0.88,
-    floating: true,
+    floating: undefined,
+    dockStyle: undefined,
     contained: false,
     icon: 'comment',
   },
 )
+
+const scopedDockStyle = useDockStyle('floating')
+const isFloating = computed(() => {
+  if (props.dockStyle !== undefined) return props.dockStyle === 'floating'
+  if (props.floating !== undefined) return props.floating
+  return scopedDockStyle.value === 'floating'
+})
 
 const emit = defineEmits<{
   (e: 'update:detent', detent: DockSheetDetent): void
   (e: 'update:activeNav', id: string): void
   (e: 'nav-select', id: string): void
   (e: 'morph-state', state: DockSheetMorphState): void
+  (e: 'progress', expandProgress: number): void
 }>()
+
+const focusMem = useFocusMemory()
 
 const hostHeight = ref(760)
 const hostWidth = ref(390)
@@ -83,28 +103,49 @@ let bodyStartY = 0
 let bodyStartTime = 0
 let bodyPullActive = false
 let bodyLockedAsInnerScroll = false
+let moveRafId: number | null = null
+let settleRafId: number | null = null
+let lastMoveApplyMs = 0
+let pendingDragHeight = 0
+
+function cancelMoveRaf() {
+  if (moveRafId !== null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(moveRafId)
+    moveRafId = null
+  }
+}
+
+function cancelSettleRaf() {
+  if (settleRafId !== null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(settleRafId)
+    settleRafId = null
+  }
+}
 
 const hasNav = computed(() => Boolean(props.navItems && props.navItems.length > 0))
 
 const effectiveNavHeight = computed(() => {
   if (typeof props.navHeight === 'number' && props.navHeight > 0) return props.navHeight
-  if (!props.floating) return 58
+  if (!isFloating.value) return 60
   return Math.round(Math.min(66, Math.max(58, hostWidth.value * 0.152)))
 })
 
 // Include outer border pixels so inner padding stays strictly uniform and nav never overflows
 const effectiveDockedHeight = computed(() => {
   if (!hasNav.value) return props.dockHeight
-  return props.floating
+  return isFloating.value
     ? props.peekHeight + effectiveNavHeight.value + NAV_FRAME_PAD + 2
     : props.peekHeight + effectiveNavHeight.value + 1
 })
 
-// Mathematically exact concentric outer corner in floating mode; 0px flush rectangle when !floating
+// Mathematically exact concentric outer corner in floating mode; 0px flush rectangle when flush
 const dockRadius = computed(() => {
-  if (!props.floating) return 0
+  if (!isFloating.value) return 0
   return hasNav.value ? Math.round(effectiveNavHeight.value / 2 + NAV_FRAME_PAD + 1) : props.dockHeight / 2
 })
+
+// Concentric expanded top corner radius (16px header pad + 40/2 button radius = 36px)
+const expandedFloatingTopRadius = vlConcentricFloatingTopRadius()
 
 function measureHost() {
   const parent = sheetRef.value?.parentElement
@@ -148,35 +189,45 @@ const morphFactor = computed(() => {
 
 const isExpanded = computed(() => props.detent !== 'docked')
 
-// Unified floating width matches standalone VlBottomDock (min(360px, hostWidth - 24px)); 0 inset when flush (!floating)
+// Unified floating width matches standalone VlBottomDock; 0 inset when flush
 const dockedTargetWidth = computed(() =>
-  props.floating ? Math.min(380, Math.max(220, hostWidth.value - props.dockMargin * 2)) : hostWidth.value,
+  isFloating.value ? Math.min(380, Math.max(220, hostWidth.value - Math.max(props.dockMargin, 20) * 2)) : hostWidth.value,
 )
 const dockedInsetX = computed(() =>
-  props.floating ? Math.max(props.dockMargin, (hostWidth.value - dockedTargetWidth.value) / 2) : 0,
+  isFloating.value ? Math.max(props.dockMargin, (hostWidth.value - dockedTargetWidth.value) / 2) : 0,
 )
 
 const computedInset = computed(
-  () => (props.floating ? Math.round((1 - morphFactor.value) * dockedInsetX.value * 10) / 10 : 0),
+  () => (isFloating.value ? Math.round((1 - morphFactor.value) * dockedInsetX.value * 10) / 10 : 0),
 )
 const computedBottom = computed(
-  () => (props.floating ? Math.round((1 - morphFactor.value) * props.dockMargin * 10) / 10 : 0),
+  () => (isFloating.value ? Math.round((1 - morphFactor.value) * props.dockMargin * 10) / 10 : 0),
 )
-const computedRadius = computed(
-  () => (props.floating ? Math.round((1 - morphFactor.value) * dockRadius.value * 10) / 10 : 0),
+const computedTopRadius = computed(() => {
+  if (!isFloating.value) return 0
+  const mf = morphFactor.value
+  return Math.round(((1 - mf) * dockRadius.value + mf * expandedFloatingTopRadius) * 10) / 10
+})
+const computedBottomRadius = computed(
+  () => (isFloating.value ? Math.round((1 - morphFactor.value) * dockRadius.value * 10) / 10 : 0),
 )
+const computedRadius = computed(() => computedTopRadius.value)
 
 const sheetStyle = computed(() => {
   const mf = morphFactor.value
-  const safeFactor = props.floating ? mf : 1
-  const bottomSafeFactor = props.floating ? 1 - mf : 0
+  const safeFactor = isFloating.value ? mf : 1
+  const bottomSafeFactor = isFloating.value ? 1 - mf : 0
   const heightPx = Math.round(currentHeight.value)
   const insetPx = computedInset.value
   const bottomPx = computedBottom.value
-  const radiusPx = computedRadius.value
+  const topR = computedTopRadius.value
+  const botR = computedBottomRadius.value
+  const borderRadiusStr = isFloating.value
+    ? (botR === topR ? `${topR}px` : `${topR}px ${topR}px ${botR}px ${botR}px`)
+    : '0px'
   const applyFollow =
     hasNav.value &&
-    props.floating &&
+    isFloating.value &&
     !isExpanded.value &&
     !isDragging.value &&
     (navPressed.value || navFollow.value.dragging || navFollow.value.x !== 0 || navFollow.value.y !== 0)
@@ -184,6 +235,10 @@ const sheetStyle = computed(() => {
   const followTransform = applyFollow
     ? `translate3d(${navFollow.value.x}px, ${navFollow.value.y}px, 0) scale(${dockScale})`
     : undefined
+  const shadowStyle =
+    mf > 0.02
+      ? { boxShadow: `0 -10px 30px rgba(0, 0, 0, ${(0.16 * mf).toFixed(3)})` }
+      : {}
 
   if (props.contained) {
     return {
@@ -192,7 +247,8 @@ const sheetStyle = computed(() => {
       right: `${insetPx}px`,
       bottom: `${bottomPx}px`,
       paddingBottom: '0px',
-      borderRadius: `${radiusPx}px`,
+      borderRadius: borderRadiusStr,
+      ...shadowStyle,
       ...(followTransform ? { transform: followTransform } : {}),
     }
   }
@@ -203,13 +259,14 @@ const sheetStyle = computed(() => {
     right: `${insetPx}px`,
     bottom: `calc(${bottomPx}px + ${bottomSafeFactor.toFixed(3)} * var(--vl-safe-bottom, env(safe-area-inset-bottom, 0px)))`,
     paddingBottom: `calc(${safeFactor.toFixed(3)} * var(--vl-safe-bottom, env(safe-area-inset-bottom, 0px)))`,
-    borderRadius: `${radiusPx}px`,
+    borderRadius: borderRadiusStr,
+    ...shadowStyle,
     ...(followTransform ? { transform: followTransform } : {}),
   }
 })
 
 const navSlotStyle = computed(() => {
-  const padX = props.floating ? Math.round((NAV_FRAME_PAD + morphFactor.value * dockedInsetX.value) * 10) / 10 : 0
+  const padX = isFloating.value ? Math.round((NAV_FRAME_PAD + morphFactor.value * dockedInsetX.value) * 10) / 10 : 0
   return {
     '--dock-capsule-height': `${effectiveNavHeight.value}px`,
     paddingLeft: `${padX}px`,
@@ -218,12 +275,22 @@ const navSlotStyle = computed(() => {
 })
 
 watch(
+  isExpanded,
+  (exp, prev) => {
+    if (exp && !prev) focusMem.capture()
+    else if (!exp && prev) focusMem.restore()
+  },
+)
+
+watch(
   [currentHeight, expandRatio, morphFactor, computedInset, computedRadius, isDragging, () => props.detent],
   () => {
+    const ratio = Math.round(expandRatio.value * 1000) / 1000
+    emit('progress', ratio)
     emit('morph-state', {
       detent: props.detent,
       height: Math.round(currentHeight.value),
-      expandRatio: Math.round(expandRatio.value * 1000) / 1000,
+      expandRatio: ratio,
       morphFactor: Math.round(morphFactor.value * 1000) / 1000,
       inset: computedInset.value,
       radius: computedRadius.value,
@@ -237,10 +304,10 @@ function clampHeightWithRubberBand(val: number): number {
   const minH = effectiveDockedHeight.value
   const maxH = fullSheetHeight.value
   if (val < minH) {
-    return minH - (minH - val) * 0.15
+    return minH + vlRubberBand(val - minH, 28, 0.55)
   }
   if (val > maxH) {
-    return maxH + (val - maxH) * 0.15
+    return maxH + vlRubberBand(val - maxH, 32, 0.55)
   }
   return val
 }
@@ -268,9 +335,12 @@ function handleNavSelect(id: string) {
 
 function onHandlePointerDown(e: PointerEvent) {
   if (e.button !== 0 || typeof window === 'undefined') return
+  cancelMoveRaf()
+  cancelSettleRaf()
   measureHost()
   isDragging.value = true
   movedBeyondTap = false
+  lastMoveApplyMs = 0
   startY = e.clientY
   lastY = e.clientY
   lastTime = typeof performance !== 'undefined' ? performance.now() : Date.now()
@@ -289,7 +359,7 @@ function onHandlePointerDown(e: PointerEvent) {
 function onPointerMove(e: PointerEvent) {
   if (!isDragging.value) return
   const dy = e.clientY - startY
-  if (Math.abs(dy) > 6) {
+  if (Math.abs(dy) > 3) {
     movedBeyondTap = true
   }
   if (e.cancelable) e.preventDefault()
@@ -300,7 +370,24 @@ function onPointerMove(e: PointerEvent) {
   lastY = e.clientY
   lastTime = now
 
-  dragHeight.value = clampHeightWithRubberBand(startHeight - dy)
+  pendingDragHeight = clampHeightWithRubberBand(startHeight - dy)
+  if (
+    !e.isTrusted ||
+    lastMoveApplyMs === 0 ||
+    now - lastMoveApplyMs >= 4 ||
+    typeof requestAnimationFrame !== 'function'
+  ) {
+    cancelMoveRaf()
+    lastMoveApplyMs = now
+    dragHeight.value = pendingDragHeight
+  } else if (moveRafId === null) {
+    moveRafId = requestAnimationFrame(() => {
+      moveRafId = null
+      if (!isDragging.value) return
+      lastMoveApplyMs = typeof performance !== 'undefined' ? performance.now() : Date.now()
+      dragHeight.value = pendingDragHeight
+    })
+  }
 }
 
 function cleanupListeners() {
@@ -310,39 +397,57 @@ function cleanupListeners() {
   window.removeEventListener('pointercancel', onPointerUp)
 }
 
+function releaseDragHeightSmoothly() {
+  cancelSettleRaf()
+  if (typeof requestAnimationFrame === 'function') {
+    // Hold final dragged height for 1 frame after removing .dragging so CSS transition catches it cleanly
+    settleRafId = requestAnimationFrame(() => {
+      settleRafId = null
+      dragHeight.value = null
+    })
+  } else {
+    dragHeight.value = null
+  }
+}
+
 function onPointerUp() {
   if (!isDragging.value) return
+  if (moveRafId !== null) {
+    cancelMoveRaf()
+    dragHeight.value = pendingDragHeight
+  }
   const finalH = dragHeight.value ?? startHeight
   isDragging.value = false
-  dragHeight.value = null
   cleanupListeners()
 
-  if (!movedBeyondTap) return
+  if (!movedBeyondTap) {
+    dragHeight.value = null
+    return
+  }
 
+  let nextDetent: DockSheetDetent = props.detent
   if (velocityY < -0.35) {
-    setDetent(props.detent === 'docked' ? 'half' : 'full')
-    return
-  }
-  if (velocityY > 0.38) {
-    setDetent(props.detent === 'full' ? 'half' : 'docked')
-    return
+    nextDetent = props.detent === 'docked' ? 'half' : 'full'
+  } else if (velocityY > 0.38) {
+    nextDetent = props.detent === 'full' ? 'half' : 'docked'
+  } else {
+    const deltaFromStart = finalH - startHeight
+    const halfFullSpan = Math.max(80, fullSheetHeight.value - halfSheetHeight.value)
+    if (props.detent === 'half' && deltaFromStart > Math.min(72, halfFullSpan * 0.28)) {
+      nextDetent = 'full'
+    } else {
+      const candidates: { detent: DockSheetDetent; dist: number }[] = [
+        { detent: 'full', dist: Math.abs(finalH - fullSheetHeight.value) },
+        { detent: 'half', dist: Math.abs(finalH - halfSheetHeight.value) },
+        { detent: 'docked', dist: Math.abs(finalH - effectiveDockedHeight.value) },
+      ]
+      candidates.sort((a, b) => a.dist - b.dist)
+      if (candidates[0]) nextDetent = candidates[0].detent
+    }
   }
 
-  const deltaFromStart = finalH - startHeight
-  const halfFullSpan = Math.max(80, fullSheetHeight.value - halfSheetHeight.value)
-  if (props.detent === 'half' && deltaFromStart > Math.min(72, halfFullSpan * 0.28)) {
-    setDetent('full')
-    return
-  }
-
-  const candidates: { detent: DockSheetDetent; dist: number }[] = [
-    { detent: 'full', dist: Math.abs(finalH - fullSheetHeight.value) },
-    { detent: 'half', dist: Math.abs(finalH - halfSheetHeight.value) },
-    { detent: 'docked', dist: Math.abs(finalH - effectiveDockedHeight.value) },
-  ]
-  candidates.sort((a, b) => a.dist - b.dist)
-  const best = candidates[0]
-  if (best) setDetent(best.detent)
+  setDetent(nextDetent)
+  releaseDragHeightSmoothly()
 }
 
 function onBodyTouchStart(e: TouchEvent) {
@@ -454,6 +559,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  cancelMoveRaf()
+  cancelSettleRaf()
   resizeObserver?.disconnect()
   cleanupListeners()
 })
@@ -469,19 +576,20 @@ onBeforeUnmount(() => {
 
   <section
     ref="sheetRef"
-    class="vl-dock-sheet"
+    class="vl-dock-sheet vl-motion-shadow"
     :class="{
       dragging: isDragging,
       expanded: isExpanded,
       unified: hasNav,
       standalone: !hasNav,
-      flush: !floating,
+      flush: !isFloating,
       'nav-pressed': navPressed,
       'nav-dragging': navFollow.dragging && !isExpanded,
     }"
     :style="sheetStyle"
     :aria-label="ariaLabel ?? messages.dockSheet.ariaLabel"
   >
+    <VlMotionOverlay class="vl-dock-sheet-overlay">
     <!-- Upper Draggable Peek Header -->
     <div
       class="vl-dock-header"
@@ -543,20 +651,21 @@ onBeforeUnmount(() => {
     <div
       v-if="hasNav"
       class="vl-dock-nav-slot"
-      :class="{ flush: !floating }"
+      :class="{ flush: !isFloating }"
       :style="navSlotStyle"
     >
       <VlBottomDock
         embedded
         :model-value="activeNav ?? navItems![0]?.id ?? ''"
         :items="navItems!"
-        :variant="floating ? 'capsule' : 'bar'"
+        :variant="isFloating ? 'capsule' : 'bar'"
         :aria-label="messages.dockSheet.bottomNavAria"
         @update:model-value="handleNavSelect"
         @press-change="navPressed = $event"
         @drag-follow="navFollow = $event"
       />
     </div>
+    </VlMotionOverlay>
   </section>
 </template>
 
@@ -650,7 +759,14 @@ onBeforeUnmount(() => {
   border-left-color: transparent;
   border-right-color: transparent;
   border-bottom-color: transparent;
-  background-color: var(--bg-surface);
+  background-color: var(--bg-base);
+}
+
+.vl-dock-sheet-overlay {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
 }
 
 .vl-dock-sheet.dragging {
@@ -673,15 +789,16 @@ onBeforeUnmount(() => {
 }
 
 .vl-dock-sheet.unified .vl-dock-header {
-  padding: 6px 18px 0 18px;
+  padding: 6px 16px 0 16px;
 }
 
 .vl-dock-sheet.flush .vl-dock-header {
-  padding: 4px var(--pane-pad) 0 var(--pane-pad);
+  padding: 4px 16px 0 16px;
 }
 
 .vl-dock-sheet.expanded .vl-dock-header {
-  padding: 4px var(--pane-pad) 0 var(--pane-pad);
+  padding: 8px 16px 8px 16px;
+  background-color: var(--bg-base);
   border-bottom: 1px solid var(--divider-hairline);
 }
 
@@ -722,7 +839,7 @@ onBeforeUnmount(() => {
   .vl-dock-header:hover .vl-sheet-handle {
     width: 64px;
     height: 5px;
-    border-radius: 0px;
+    border-radius: 2px;
     background-color: var(--accent-primary);
   }
 }
@@ -731,7 +848,7 @@ onBeforeUnmount(() => {
 .vl-sheet-handle.active {
   width: 64px;
   height: 5px;
-  border-radius: 0px;
+  border-radius: 2px;
   background-color: var(--accent-primary);
 }
 

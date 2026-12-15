@@ -15,7 +15,7 @@ withDefaults(
     shape?: M3ShapeName
     morphShapes?: M3ShapeName[]
     icon?: IconName
-    tone?: 'primary' | 'secondary'
+    tone?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'info' | 'neutral'
   }>(),
   {
     compact: false,
@@ -50,7 +50,7 @@ const emit = defineEmits<{
           :auto-morph="[...morphShapes].reverse()"
           :cycle-interval="2400"
           :morph-duration="720"
-          :tone="tone === 'primary' ? 'secondary' : 'primary'"
+          :tone="tone === 'primary' ? 'secondary' : tone === 'secondary' ? 'primary' : tone"
           variant="solid"
           :size="compact ? 26 : 30"
         >

@@ -152,6 +152,7 @@
   --bg-base: #FDFCF9;
   --bg-editor: #FDFCF9;
   --bg-surface: #F7F6F2;
+  --bg-sidebar: #F7F6F2;
   --bg-activity: #F1EFEA;
   --bg-titlebar: #F5F4EF;
   --bg-elevated: #FFFEFC;
@@ -162,11 +163,11 @@
   --divider-hairline: #EAE7E0;
   --divider-strong: #D9D5CC;
 
-  /* Ink / Typography */
-  --text-primary: #221E1A;
-  --text-secondary: #575049;
-  --text-muted: #857D73;
-  --text-prose: #28231E;
+  /* Ink / Typography (warm espresso ink aligned with ValanceUIFlutter) */
+  --text-primary: #3F3933;
+  --text-secondary: #6E665D;
+  --text-muted: #9C9389;
+  --text-prose: #3F3933;
 
   /* Default Light Accents: Primary Orange #F87F04, Secondary Teal #20A4A4 */
   --accent-primary: #FA871E;
@@ -260,6 +261,7 @@
   --bg-base: #273033;
   --bg-editor: #273033;
   --bg-surface: #20282B;
+  --bg-sidebar: #20282B;
   --bg-activity: #1A2124;
   --bg-titlebar: #1D2427;
   --bg-elevated: #2F3A3E;
@@ -357,6 +359,32 @@
   --accent-secondary-ink: #1A1108;
 }
 
+/* Surface Mode Overrides: Simple & OLED (backdrop surfaces only — cards stay untouched) */
+:root[data-surface-mode='simple']:not([data-theme='dark']),
+:root[data-surface-mode='oled']:not([data-theme='dark']) {
+  --bg-base: #FFFFFF;
+  --bg-editor: #FFFFFF;
+  --bg-titlebar: #F7F7F7;
+  --bg-sidebar: #FAFAFA;
+  --bg-statusbar: #F5F5F5;
+}
+
+:root[data-theme='dark'][data-surface-mode='simple'] {
+  --bg-base: #141414;
+  --bg-editor: #141414;
+  --bg-titlebar: #101010;
+  --bg-sidebar: #121212;
+  --bg-statusbar: #101010;
+}
+
+:root[data-theme='dark'][data-surface-mode='oled'] {
+  --bg-base: #000000;
+  --bg-editor: #000000;
+  --bg-titlebar: #000000;
+  --bg-sidebar: #000000;
+  --bg-statusbar: #000000;
+}
+
 /* ==========================================================================
    Scoped View Transitions: Circular Theme/Accent Ripple & Reader Column Width
    ========================================================================== */
@@ -373,7 +401,7 @@
 :root[data-vt-kind='ripple']::view-transition-new(root) {
   mix-blend-mode: normal;
   z-index: 9999;
-  animation: vl-theme-ripple-expand 480ms cubic-bezier(0.64, 0, 0.78, 0) both;
+  animation: vl-theme-ripple-expand 480ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
 @keyframes vl-theme-ripple-expand {
@@ -381,7 +409,7 @@
     clip-path: circle(0px at var(--ripple-x, 50%) var(--ripple-y, 50%));
   }
   to {
-    clip-path: circle(var(--ripple-r, 150vmax) at var(--ripple-x, 50%) var(--ripple-y, 50%));
+    clip-path: circle(var(--ripple-radius, var(--ripple-r, 150vmax)) at var(--ripple-x, 50%) var(--ripple-y, 50%));
   }
 }
 

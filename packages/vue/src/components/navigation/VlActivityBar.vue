@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import VlIcon from '../icons/VlIcon.vue'
 import type { IconName } from '../icons/iconRegistry'
 import { useLocale } from '../../composables/useLocale'
@@ -91,6 +91,52 @@ function handleClick(item: ActivityBarItem) {
   }
 }
 
+const navRef = ref<HTMLElement | null>(null)
+const btnMap = new Map<string, HTMLButtonElement>()
+const stripTop = ref<number | null>(null)
+const stripSecondary = ref(false)
+const stripReady = ref(false)
+
+function setBtnRef(id: string, el: unknown) {
+  if (el instanceof HTMLButtonElement) btnMap.set(id, el)
+  else btnMap.delete(id)
+}
+
+function measureActiveStrip() {
+  const nav = navRef.value
+  if (!nav) return
+  let activeItem: ActivityBarItem | null = null
+  for (const g of normalizedGroups.value) {
+    for (const item of g.items) {
+      if (isItemActive(item)) {
+        activeItem = item
+        break
+      }
+    }
+    if (activeItem) break
+  }
+  if (!activeItem) {
+    stripTop.value = null
+    return
+  }
+  const el = btnMap.get(activeItem.id)
+  if (!el) return
+  const navRect = nav.getBoundingClientRect()
+  const btnRect = el.getBoundingClientRect()
+  if (btnRect.height <= 0) return
+  stripTop.value = btnRect.top - navRect.top + btnRect.height / 2 - 11
+  stripSecondary.value = activeItem.tone === 'secondary'
+  stripReady.value = true
+}
+
+watch(
+  () => [props.modelValue, props.activeVisible, props.expanded, props.items, props.bottomItems, props.groups],
+  () => nextTick(measureActiveStrip),
+  { deep: true },
+)
+
+onMounted(() => nextTick(measureActiveStrip))
+
 function groupStyle(group: ActivityBarGroup): Record<string, string> | undefined {
   if (group.align === 'custom' && group.offset) {
     return { marginTop: group.offset }
@@ -101,10 +147,18 @@ function groupStyle(group: ActivityBarGroup): Record<string, string> | undefined
 
 <template>
   <nav
+    ref="navRef"
     class="vl-activity-bar shape-rect"
     :class="{ mobile, expanded, 'has-center': hasCenterGroup }"
     :aria-label="ariaLabel ?? messages.nav.activityBarAria"
   >
+    <span
+      v-if="stripTop !== null && stripReady"
+      class="vl-act-shared-strip shape-rect"
+      :class="{ secondary: stripSecondary }"
+      :style="{ transform: `translate3d(0, ${stripTop.toFixed(1)}px, 0)` }"
+      aria-hidden="true"
+    />
     <div
       v-for="(group, gIdx) in normalizedGroups"
       :key="group.id"
@@ -127,6 +181,7 @@ function groupStyle(group: ActivityBarGroup): Record<string, string> | undefined
       <button
         v-for="item in group.items"
         :key="item.id"
+        :ref="(el) => setBtnRef(item.id, el)"
         type="button"
         class="vl-activity-btn"
         :class="[
@@ -174,9 +229,34 @@ function groupStyle(group: ActivityBarGroup): Record<string, string> | undefined
   gap: var(--activity-gap, 8px);
   padding: var(--activity-pad-y, 8px) 0;
   background-color: var(--bg-activity);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
   user-select: none;
   flex-shrink: 0;
   transition: width 0.24s var(--ease-decel);
+}
+
+.vl-activity-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.vl-act-shared-strip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 3.5px;
+  height: 22px;
+  background-color: var(--accent-primary);
+  pointer-events: none;
+  z-index: 4;
+  transition:
+    transform 0.32s var(--ease-emphasized-decel),
+    background-color 0.18s var(--ease-decel);
+}
+
+.vl-act-shared-strip.secondary {
+  background-color: var(--accent-secondary);
 }
 
 .vl-activity-bar.expanded {
@@ -329,10 +409,19 @@ function groupStyle(group: ActivityBarGroup): Record<string, string> | undefined
   }
 }
 
+.vl-activity-btn:not(.active):active {
+  border-radius: var(--act-radius);
+  background-color: color-mix(in srgb, var(--bg-hover) 92%, #000000);
+}
+
 .vl-activity-btn.active {
   border-radius: var(--act-radius);
   background-color: var(--accent-primary);
   color: var(--accent-primary-ink);
+}
+
+.vl-activity-btn.active:active {
+  background-color: color-mix(in srgb, var(--accent-primary) 80%, #ffffff);
 }
 
 @media (hover: hover) and (pointer: fine) {

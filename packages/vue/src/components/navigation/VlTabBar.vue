@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nextTick, onMounted, ref, watch } from 'vue'
 import VlIcon from '../icons/VlIcon.vue'
 import type { IconName } from '../icons/iconRegistry'
 import VlScrollArea from '../layout/VlScrollArea.vue'
@@ -15,29 +16,75 @@ export interface TabBarItem {
   pinned?: boolean
 }
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     tabs: TabBarItem[]
     activeId: string
     emptyText?: string
     ariaLabel?: string
+    actionsRightPadding?: string
   }>(),
-  {},
+  {
+    actionsRightPadding: undefined,
+  },
 )
 
 const emit = defineEmits<{
   (e: 'select', id: string): void
   (e: 'close', id: string): void
 }>()
+
+const tabEls = new Map<string, HTMLElement>()
+const barLeft = ref(0)
+const barWidth = ref(0)
+const barSecondary = ref(false)
+const barVisible = ref(false)
+
+function setTabRef(id: string, el: unknown) {
+  if (el instanceof HTMLElement) tabEls.set(id, el)
+  else tabEls.delete(id)
+}
+
+function measureBar() {
+  const activeTab = props.tabs.find((t) => t.id === props.activeId)
+  const el = activeTab ? tabEls.get(activeTab.id) : null
+  if (!el || el.offsetWidth <= 0) {
+    barVisible.value = false
+    return
+  }
+  barLeft.value = el.offsetLeft
+  barWidth.value = el.offsetWidth
+  barSecondary.value = activeTab?.tone === 'secondary'
+  barVisible.value = true
+}
+
+watch(
+  () => [props.activeId, props.tabs],
+  () => nextTick(measureBar),
+  { deep: true },
+)
+
+onMounted(() => nextTick(measureBar))
 </script>
 
 <template>
   <div class="vl-tabbar-wrap shape-rect" role="tablist" :aria-label="ariaLabel ?? messages.nav.tabBarAria">
     <VlScrollArea class="vl-tabs-scroll" orientation="horizontal" wheel-horizontal>
       <div class="vl-tabs-row">
+        <span
+          v-if="barVisible"
+          class="vl-tab-shared-accent shape-rect"
+          :class="{ secondary: barSecondary }"
+          :style="{
+            width: `${barWidth}px`,
+            transform: `translate3d(${barLeft}px, 0, 0)`,
+          }"
+          aria-hidden="true"
+        />
         <div
           v-for="tab in tabs"
           :key="tab.id"
+          :ref="(el) => setTabRef(tab.id, el)"
           class="vl-tab-item shape-rect"
           :class="{
             active: activeId === tab.id,
@@ -79,7 +126,11 @@ const emit = defineEmits<{
       </div>
     </VlScrollArea>
 
-    <div v-if="$slots.actions" class="vl-tab-actions">
+    <div
+      v-if="$slots.actions"
+      class="vl-tab-actions"
+      :style="actionsRightPadding ? { paddingRight: actionsRightPadding } : undefined"
+    >
       <slot name="actions" />
     </div>
   </div>
@@ -105,11 +156,30 @@ const emit = defineEmits<{
 }
 
 .vl-tabs-row {
+  position: relative;
   display: flex;
   align-items: stretch;
   height: 100%;
   gap: 2px;
   padding-bottom: 4px;
+}
+
+.vl-tab-shared-accent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 3px;
+  background-color: var(--accent-primary);
+  pointer-events: none;
+  z-index: 4;
+  transition:
+    transform 0.32s var(--ease-emphasized-decel),
+    width 0.28s var(--ease-emphasized-decel),
+    background-color 0.18s var(--ease-decel);
+}
+
+.vl-tab-shared-accent.secondary {
+  background-color: var(--accent-secondary);
 }
 
 .vl-tab-item {

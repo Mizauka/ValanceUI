@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import VlIcon from '../icons/VlIcon.vue'
 import type { IconName } from '../icons/iconRegistry'
+import VlCollapse from './VlCollapse.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -12,12 +13,16 @@ const props = withDefaults(
     icon?: IconName
     bordered?: boolean
     surface?: 'surface' | 'elevated' | 'transparent'
+    headerPadding?: string
+    maintainState?: boolean
   }>(),
   {
     modelValue: undefined,
     defaultOpen: false,
     bordered: false,
     surface: 'surface',
+    headerPadding: undefined,
+    maintainState: true,
   },
 )
 
@@ -46,6 +51,7 @@ function toggle() {
     <button
       type="button"
       class="vl-accordion-head shape-rect"
+      :style="headerPadding ? { padding: headerPadding } : undefined"
       :aria-expanded="internalOpen"
       @click="toggle"
     >
@@ -61,13 +67,11 @@ function toggle() {
       </slot>
     </button>
 
-    <div class="vl-accordion-collapse" :class="{ open: internalOpen }">
-      <div class="vl-accordion-collapse-inner">
-        <div class="vl-accordion-content">
-          <slot />
-        </div>
+    <VlCollapse :open="internalOpen" :maintain-state="maintainState">
+      <div class="vl-accordion-content">
+        <slot />
       </div>
-    </div>
+    </VlCollapse>
   </div>
 </template>
 

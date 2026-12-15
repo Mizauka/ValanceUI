@@ -301,7 +301,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="vl-snap-pager" role="region" :aria-label="ariaLabel ?? messages.snapPager.ariaLabel">
+  <div
+    class="vl-snap-pager"
+    :class="{ 'is-animating': isTransitioning }"
+    role="region"
+    :aria-label="ariaLabel ?? messages.snapPager.ariaLabel"
+  >
     <div
       ref="trackRef"
       class="vl-pager-track"
@@ -345,6 +350,10 @@ onBeforeUnmount(() => {
   height: 100%;
   min-width: 0;
   min-height: 0;
+  overflow: visible;
+}
+
+.vl-snap-pager.is-animating {
   overflow: hidden;
 }
 

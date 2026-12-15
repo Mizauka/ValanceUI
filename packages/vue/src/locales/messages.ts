@@ -78,6 +78,11 @@ export interface VlLocaleMessages {
     monetTitle: string
     monetActive: string
     enableMonet: string
+    monetFollowSystem: string
+    systemPaletteTitle: string
+    customPaletteTitle: string
+    secondaryStrategyTitle: string
+    surfaceModeTitle: string
     pickSeedTitle: string
     pickSeedAria: string
     seedLabel: string
@@ -177,6 +182,23 @@ export interface VlLocaleMessages {
     halfLabel: string
     fullLabel: string
   }
+  windowControls: {
+    minimize: string
+    maximize: string
+    restore: string
+    close: string
+  }
+  pushPage: {
+    backLabel: string
+  }
+  dashboard: {
+    editLayoutTitle: string
+    reset: string
+    done: string
+    addCards: string
+    emptyTitle: string
+    emptyHint: string
+  }
   iconGroups: Record<'navigation' | 'files' | 'actions' | 'status' | 'domain', string>
   shapes: Record<string, string>
 }
@@ -255,6 +277,11 @@ export const VL_MESSAGES: Record<ValanceLocale, VlLocaleMessages> = {
       monetTitle: '莫奈智能取色（双色和谐对位）',
       monetActive: '当前已启用',
       enableMonet: '启用莫奈色',
+      monetFollowSystem: '跟随系统强调色',
+      systemPaletteTitle: '系统配色',
+      customPaletteTitle: '自定义配色',
+      secondaryStrategyTitle: '副色策略',
+      surfaceModeTitle: '背景色模式',
       pickSeedTitle: '选择种子颜色',
       pickSeedAria: '选择莫奈取色种子颜色',
       seedLabel: '种子',
@@ -366,6 +393,23 @@ export const VL_MESSAGES: Record<ValanceLocale, VlLocaleMessages> = {
       toFullAria: '切换全高',
       halfLabel: '半屏',
       fullLabel: '全高',
+    },
+    windowControls: {
+      minimize: '最小化',
+      maximize: '最大化',
+      restore: '还原',
+      close: '关闭',
+    },
+    pushPage: {
+      backLabel: '返回',
+    },
+    dashboard: {
+      editLayoutTitle: '编辑布局',
+      reset: '重置',
+      done: '完成',
+      addCards: '添加卡片',
+      emptyTitle: '暂无可见卡片',
+      emptyHint: '可添加新卡片或重置默认布局',
     },
     iconGroups: {
       navigation: '导航与布局',
@@ -487,6 +531,11 @@ export const VL_MESSAGES: Record<ValanceLocale, VlLocaleMessages> = {
       monetTitle: '莫內智慧取色（雙色和諧對位）',
       monetActive: '目前已啟用',
       enableMonet: '啟用莫內色',
+      monetFollowSystem: '跟隨系統強調色',
+      systemPaletteTitle: '系統配色',
+      customPaletteTitle: '自訂配色',
+      secondaryStrategyTitle: '副色策略',
+      surfaceModeTitle: '背景色模式',
       pickSeedTitle: '選擇種子顏色',
       pickSeedAria: '選擇莫內取色種子顏色',
       seedLabel: '種子',
@@ -598,6 +647,23 @@ export const VL_MESSAGES: Record<ValanceLocale, VlLocaleMessages> = {
       toFullAria: '切換全高',
       halfLabel: '半螢幕',
       fullLabel: '全高',
+    },
+    windowControls: {
+      minimize: '最小化',
+      maximize: '最大化',
+      restore: '還原',
+      close: '關閉',
+    },
+    pushPage: {
+      backLabel: '返回',
+    },
+    dashboard: {
+      editLayoutTitle: '編輯版面',
+      reset: '重設',
+      done: '完成',
+      addCards: '新增卡片',
+      emptyTitle: '暫無可見卡片',
+      emptyHint: '可新增卡片或重設預設版面',
     },
     iconGroups: {
       navigation: '導覽與版面',
@@ -719,6 +785,11 @@ export const VL_MESSAGES: Record<ValanceLocale, VlLocaleMessages> = {
       monetTitle: 'Monet Dynamic Palette (Harmonized Pair)',
       monetActive: 'Active',
       enableMonet: 'Enable Monet',
+      monetFollowSystem: 'System Accent',
+      systemPaletteTitle: 'System color',
+      customPaletteTitle: 'Custom color',
+      secondaryStrategyTitle: 'Secondary strategy',
+      surfaceModeTitle: 'Background mode',
       pickSeedTitle: 'Pick seed color',
       pickSeedAria: 'Pick Monet palette seed color',
       seedLabel: 'Seed',
@@ -830,6 +901,23 @@ export const VL_MESSAGES: Record<ValanceLocale, VlLocaleMessages> = {
       toFullAria: 'Switch to full height',
       halfLabel: 'Half',
       fullLabel: 'Full',
+    },
+    windowControls: {
+      minimize: 'Minimize',
+      maximize: 'Maximize',
+      restore: 'Restore',
+      close: 'Close',
+    },
+    pushPage: {
+      backLabel: 'Back',
+    },
+    dashboard: {
+      editLayoutTitle: 'Edit layout',
+      reset: 'Reset',
+      done: 'Done',
+      addCards: 'Add cards',
+      emptyTitle: 'No visible cards',
+      emptyHint: 'Add cards or reset to the default layout',
     },
     iconGroups: {
       navigation: 'Navigation & Layout',
@@ -951,6 +1039,11 @@ export const VL_MESSAGES: Record<ValanceLocale, VlLocaleMessages> = {
       monetTitle: 'モネ動的配色（調和ペア）',
       monetActive: '有効中',
       enableMonet: 'モネ配色を有効化',
+      monetFollowSystem: 'システムカラー',
+      systemPaletteTitle: 'システム配色',
+      customPaletteTitle: 'カスタム配色',
+      secondaryStrategyTitle: 'サブカラー戦略',
+      surfaceModeTitle: '背景色モード',
       pickSeedTitle: 'シードカラーを選択',
       pickSeedAria: 'モネ配色のシードカラーを選択',
       seedLabel: 'シード',
@@ -1062,6 +1155,23 @@ export const VL_MESSAGES: Record<ValanceLocale, VlLocaleMessages> = {
       toFullAria: 'フルサイズに切替',
       halfLabel: '半画面',
       fullLabel: '全高',
+    },
+    windowControls: {
+      minimize: '最小化',
+      maximize: '最大化',
+      restore: '元に戻す',
+      close: '閉じる',
+    },
+    pushPage: {
+      backLabel: '戻る',
+    },
+    dashboard: {
+      editLayoutTitle: 'レイアウト編集',
+      reset: 'リセット',
+      done: '完了',
+      addCards: 'カードを追加',
+      emptyTitle: '表示中のカードはありません',
+      emptyHint: 'カードを追加するか初期レイアウトにリセットしてください',
     },
     iconGroups: {
       navigation: 'ナビゲーション・配置',

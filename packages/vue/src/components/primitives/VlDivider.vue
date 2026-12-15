@@ -5,11 +5,13 @@ withDefaults(
     strong?: boolean
     label?: string
     spacing?: 'none' | 'sm' | 'md'
+    thickness?: number
   }>(),
   {
     orientation: 'horizontal',
     strong: false,
     spacing: 'none',
+    thickness: 1,
   },
 )
 </script>
@@ -18,6 +20,7 @@ withDefaults(
   <div
     class="vl-divider shape-rect"
     :class="[`o-${orientation}`, `sp-${spacing}`, { 'is-strong': strong, 'has-label': Boolean(label) }]"
+    :style="{ '--vl-div-thickness': `${thickness}px` }"
     role="separator"
     :aria-orientation="orientation"
   >
@@ -38,7 +41,7 @@ withDefaults(
 }
 
 .vl-divider.o-horizontal:not(.has-label) {
-  height: 1px;
+  height: var(--vl-div-thickness, 1px);
   background-color: var(--divider-hairline);
 }
 
@@ -48,7 +51,7 @@ withDefaults(
 
 .vl-divider-line {
   flex: 1;
-  height: 1px;
+  height: var(--vl-div-thickness, 1px);
   background-color: var(--divider-hairline);
 }
 
@@ -65,7 +68,7 @@ withDefaults(
 }
 
 .vl-divider.o-vertical {
-  width: 1px;
+  width: var(--vl-div-thickness, 1px);
   align-self: stretch;
   background-color: var(--divider-hairline);
 }

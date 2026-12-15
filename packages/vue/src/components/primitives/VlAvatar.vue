@@ -10,6 +10,7 @@ const props = withDefaults(
     shape?: 'circle' | 'rect'
     m3Shape?: M3ShapeName
     tone?: 'primary' | 'secondary' | 'neutral'
+    variant?: 'soft' | 'solid'
     status?: 'online' | 'busy' | 'offline' | null
   }>(),
   {
@@ -17,6 +18,7 @@ const props = withDefaults(
     size: 'md',
     shape: 'circle',
     tone: 'primary',
+    variant: 'soft',
     status: null,
   },
 )
@@ -43,6 +45,7 @@ const initials = computed(() => {
     :class="[
       `sz-${size}`,
       `t-${tone}`,
+      `v-${variant}`,
       m3Shape ? 'has-m3' : shape === 'circle' ? 'shape-circle' : 'shape-rect',
     ]"
   >
@@ -167,6 +170,33 @@ const initials = computed(() => {
   fill: var(--bg-chip);
 }
 
+.vl-avatar.t-primary.v-solid {
+  background-color: var(--accent-primary);
+  color: var(--accent-primary-ink);
+}
+
+.vl-avatar.t-secondary.v-solid {
+  background-color: var(--accent-secondary);
+  color: var(--accent-secondary-ink);
+}
+
+.vl-avatar.t-neutral.v-solid {
+  background-color: var(--text-primary);
+  color: var(--bg-base);
+}
+
+.vl-avatar.t-primary.v-solid .vl-avatar-m3-bg {
+  fill: var(--accent-primary);
+}
+
+.vl-avatar.t-secondary.v-solid .vl-avatar-m3-bg {
+  fill: var(--accent-secondary);
+}
+
+.vl-avatar.t-neutral.v-solid .vl-avatar-m3-bg {
+  fill: var(--text-primary);
+}
+
 .vl-avatar-text {
   position: relative;
   z-index: 1;
@@ -176,8 +206,8 @@ const initials = computed(() => {
   position: absolute;
   right: -1px;
   bottom: -1px;
-  width: 9px;
-  height: 9px;
+  width: max(8px, 28%);
+  height: max(8px, 28%);
   border: 2px solid var(--bg-base);
 }
 
@@ -186,7 +216,7 @@ const initials = computed(() => {
 }
 
 .vl-avatar-status.st-busy {
-  background-color: var(--accent-warning);
+  background-color: var(--accent-danger);
 }
 
 .vl-avatar-status.st-offline {

@@ -93,22 +93,31 @@ const lengthText = computed(() => {
 }
 
 .vl-textarea-box {
+  position: relative;
   background-color: var(--bg-elevated);
   padding: 8px 12px;
-  outline: 2px solid transparent;
-  outline-offset: -2px;
-  transition:
-    background-color 0.16s var(--ease-standard),
-    outline-color 0.18s var(--ease-standard);
+  transition: background-color 0.16s var(--ease-standard);
+}
+
+.vl-textarea-box::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 1px solid var(--divider-hairline);
+  transition: border-color 0.18s var(--ease-standard), border-width 0.18s var(--ease-standard);
 }
 
 .vl-textarea-box:focus-within {
   background-color: var(--bg-base);
-  outline-color: var(--accent-primary);
 }
 
-.vl-textarea-box.has-error {
-  outline-color: var(--accent-danger);
+.vl-textarea-box:focus-within::after {
+  border: 1.5px solid var(--accent-primary);
+}
+
+.vl-textarea-box.has-error::after {
+  border: 1.5px solid var(--accent-danger);
 }
 
 .vl-textarea-box.is-disabled {
@@ -122,6 +131,7 @@ const lengthText = computed(() => {
   font-size: var(--ui-font-md);
   line-height: 1.6;
   color: var(--text-primary);
+  outline: none;
 }
 
 .vl-textarea-native::placeholder {

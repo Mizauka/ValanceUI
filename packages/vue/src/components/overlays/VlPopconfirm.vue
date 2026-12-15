@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import VlIcon from '../icons/VlIcon.vue'
 import VlButton from '../primitives/VlButton.vue'
 import { useLocale } from '../../composables/useLocale'
+import { useFocusMemory } from '../../styles/motion'
 
 const { messages } = useLocale()
+const focusMem = useFocusMemory()
 
 withDefaults(
   defineProps<{
@@ -28,6 +30,11 @@ const emit = defineEmits<{
 
 const open = ref(false)
 const hostRef = ref<HTMLElement | null>(null)
+
+watch(open, (next, prev) => {
+  if (next && !prev) focusMem.capture()
+  else if (!next && prev) focusMem.restore()
+})
 
 function onDocClick(e: MouseEvent) {
   if (!open.value || !hostRef.value) return
@@ -119,10 +126,12 @@ function handleCancel() {
 
 .vl-popconfirm-box.align-left {
   left: 0;
+  transform-origin: top left;
 }
 
 .vl-popconfirm-box.align-right {
   right: 0;
+  transform-origin: top right;
 }
 
 .vl-popconfirm-box.t-warning {

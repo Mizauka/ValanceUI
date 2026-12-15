@@ -9,6 +9,7 @@
 
 export type PaletteGroup = 'standard' | 'monet' | 'pride'
 export type MonetHarmonyMode = 'counterpoint' | 'botanical' | 'prism'
+export type SurfaceMode = 'monet' | 'simple' | 'oled'
 
 export interface MonetHarmonyOption {
   id: MonetHarmonyMode
@@ -637,6 +638,33 @@ export const PRIDE_PALETTES: PaletteDefinition[] = [
 
 export const ALL_PRESET_PALETTES: PaletteDefinition[] = [...STANDARD_PALETTES, ...PRIDE_PALETTES]
 
+export function withSecondaryStrategy(
+  base: PaletteDefinition,
+  mode: MonetHarmonyMode,
+): PaletteDefinition {
+  if (mode === 'counterpoint') return base
+  const primaryHsl = hexToHsl(base.primaryHex)
+  const h2 = pickHarmoniousSecondaryHue(primaryHsl.h, mode)
+  const secSat = clamp(primaryHsl.s * 0.72, 46, 72)
+  const secL = targetLightAccentL(h2, seedLForSecondary(h2))
+  const secondaryHex = hslToHex(h2, secSat, secL)
+  const modes = buildDualAccentMode(
+    base.primaryHex,
+    secondaryHex,
+    primaryHsl.h,
+    h2,
+    undefined,
+    20,
+    14,
+  )
+  return {
+    ...base,
+    secondaryHex,
+    harmonyMode: mode,
+    ...modes,
+  }
+}
+
 export function getPaletteById(
   id: string,
   monetSeed = DEFAULT_PRIMARY,
@@ -645,7 +673,176 @@ export function getPaletteById(
   if (id === 'monet') {
     return generateMonetPalette(monetSeed, monetHarmonyOrShift)
   }
-  return ALL_PRESET_PALETTES.find((p) => p.id === id) ?? STANDARD_PALETTES[0]!
+  const base = ALL_PRESET_PALETTES.find((p) => p.id === id) ?? STANDARD_PALETTES[0]!
+  const harmony = resolveHarmonyParam(monetHarmonyOrShift)
+  return withSecondaryStrategy(base, harmony)
+}
+
+/**
+ * Applies `SurfaceMode` backdrop overrides (Monet / Simple / OLED) while
+ * leaving cards (`--bg-surface`, `--bg-elevated`), chips, hover, dividers,
+ * typography, and accents completely untouched (mirrors Flutter `applySurfaceMode`).
+ */
+export function resolveSurfaceModeOverrides(
+  surfaceMode: SurfaceMode,
+  resolvedTheme: 'light' | 'dark',
+): Record<string, string> | null {
+  if (surfaceMode === 'monet') return null
+  if (resolvedTheme === 'light') {
+    return {
+      '--bg-base': '#FFFFFF',
+      '--bg-editor': '#FFFFFF',
+      '--bg-titlebar': '#F7F7F7',
+      '--bg-sidebar': '#FAFAFA',
+      '--bg-statusbar': '#F5F5F5',
+    }
+  }
+  if (surfaceMode === 'oled') {
+    return {
+      '--bg-base': '#000000',
+      '--bg-editor': '#000000',
+      '--bg-titlebar': '#000000',
+      '--bg-sidebar': '#000000',
+      '--bg-statusbar': '#000000',
+    }
+  }
+  return {
+    '--bg-base': '#141414',
+    '--bg-editor': '#141414',
+    '--bg-titlebar': '#101010',
+    '--bg-sidebar': '#121212',
+    '--bg-statusbar': '#101010',
+  }
+}
+
+function parseColorRgba(raw: string): { r: number; g: number; b: number; a: number } | null {
+  const s = raw.trim()
+  if (s === 'transparent') return { r: 0, g: 0, b: 0, a: 0 }
+  if (s.startsWith('#')) {
+    const clean = s.slice(1)
+    if (clean.length === 3) {
+      return {
+        r: parseInt(clean[0]! + clean[0]!, 16),
+        g: parseInt(clean[1]! + clean[1]!, 16),
+        b: parseInt(clean[2]! + clean[2]!, 16),
+        a: 1,
+      }
+    }
+    if (clean.length === 6) {
+      return {
+        r: parseInt(clean.slice(0, 2), 16),
+        g: parseInt(clean.slice(2, 4), 16),
+        b: parseInt(clean.slice(4, 6), 16),
+        a: 1,
+      }
+    }
+    if (clean.length === 8) {
+      return {
+        r: parseInt(clean.slice(0, 2), 16),
+        g: parseInt(clean.slice(2, 4), 16),
+        b: parseInt(clean.slice(4, 6), 16),
+        a: parseInt(clean.slice(6, 8), 16) / 255,
+      }
+    }
+    return null
+  }
+  const m = s.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)/i)
+  if (!m) return null
+  const aRaw = m[4]
+  let a = 1
+  if (aRaw !== undefined) {
+    a = aRaw.endsWith('%') ? parseFloat(aRaw) / 100 : parseFloat(aRaw)
+  }
+  return {
+    r: clamp(Number(m[1]), 0, 255),
+    g: clamp(Number(m[2]), 0, 255),
+    b: clamp(Number(m[3]), 0, 255),
+    a: clamp(a, 0, 1),
+  }
+}
+
+function mixRgb(
+  a: { r: number; g: number; b: number; a: number },
+  b: { r: number; g: number; b: number; a: number },
+  t: number,
+): { r: number; g: number; b: number; a: number } {
+  const k = clamp(t, 0, 1)
+  return {
+    r: a.r + (b.r - a.r) * k,
+    g: a.g + (b.g - a.g) * k,
+    b: a.b + (b.b - a.b) * k,
+    a: a.a + (b.a - a.a) * k,
+  }
+}
+
+function formatRgba(c: { r: number; g: number; b: number; a: number }): string {
+  const r = clamp(Math.round(c.r), 0, 255)
+  const g = clamp(Math.round(c.g), 0, 255)
+  const b = clamp(Math.round(c.b), 0, 255)
+  if (c.a >= 0.999) return rgbToHex({ r, g, b })
+  return `rgba(${r}, ${g}, ${b}, ${Number(clamp(c.a, 0, 1).toFixed(3))})`
+}
+
+/**
+ * Adaptive press surface feedback matching Flutter `vlPressBrighten`:
+ * - Dark mode always brightens pressed surfaces (accents toward white +18%,
+ *   neutrals +8.5..10% lightness).
+ * - Light mode brightens vibrant accents toward white (+20%) while gently
+ *   darkening light/pastel neutral surfaces (-7.5..9%) so press depth reads
+ *   clearly on rice-paper / white backgrounds.
+ */
+export function vlPressBrighten(
+  color: string,
+  options: { isDark: boolean; bgHover?: string; amount?: number },
+): string {
+  const parsed = parseColorRgba(color)
+  if (!parsed) return color
+  const amt = clamp(options.amount ?? 1, 0, 1)
+  if (amt <= 0) return color
+
+  const white = { r: 255, g: 255, b: 255, a: 1 }
+  const black = { r: 0, g: 0, b: 0, a: 1 }
+  const hoverFallback = options.isDark
+    ? { r: 56, g: 68, b: 73, a: 1 }
+    : { r: 233, g: 230, b: 223, a: 1 }
+  const hoverRgb = (options.bgHover ? parseColorRgba(options.bgHover) : null) ?? hoverFallback
+
+  if (parsed.a < 0.05) {
+    const target = options.isDark
+      ? mixRgb(hoverRgb, white, 0.08)
+      : mixRgb(hoverRgb, black, 0.08)
+    return formatRgba(mixRgb({ ...target, a: parsed.a }, target, amt))
+  }
+
+  const hex = rgbToHex(parsed)
+  const hsl = hexToHsl(hex)
+  const l = hsl.l / 100
+  const s = hsl.s / 100
+  const chroma = (1 - Math.abs(2 * l - 1)) * s
+  const isVibrantAccent = chroma >= 0.32 && l >= 0.25 && l <= 0.78
+
+  let target: { r: number; g: number; b: number; a: number }
+  if (options.isDark) {
+    if (isVibrantAccent) {
+      target = mixRgb(parsed, { ...white, a: parsed.a }, 0.18)
+    } else {
+      const nextL = clamp(l + (l < 0.25 ? 0.1 : 0.085), 0, 0.96)
+      const rgb = hexToRgb(hslToHex(hsl.h, hsl.s, nextL * 100))
+      target = { ...rgb, a: parsed.a }
+    }
+  } else {
+    if (isVibrantAccent) {
+      target = mixRgb(parsed, { ...white, a: parsed.a }, 0.2)
+    } else if (l >= 0.95 && chroma < 0.08) {
+      target = mixRgb(parsed, { ...black, a: parsed.a }, 0.09)
+    } else {
+      const nextL = clamp(l - (l > 0.85 ? 0.085 : 0.075), 0.03, 1)
+      const rgb = hexToRgb(hslToHex(hsl.h, hsl.s, nextL * 100))
+      target = { ...rgb, a: parsed.a }
+    }
+  }
+
+  return formatRgba(mixRgb(parsed, target, amt))
 }
 
 export const MANAGED_CSS_VARS = [
@@ -692,16 +889,19 @@ export function resolvePaletteTokens(
   accentScheme: 'default' | 'swapped',
   monetSeed = DEFAULT_PRIMARY,
   monetHarmonyOrShift: MonetHarmonyMode | number = 'counterpoint',
+  surfaceMode: SurfaceMode = 'monet',
 ): Record<string, string> | null {
-  if (paletteId === 'valance') {
-    return null
+  const harmony = resolveHarmonyParam(monetHarmonyOrShift)
+  const surfaceOverrides = resolveSurfaceModeOverrides(surfaceMode, resolvedTheme)
+  if (paletteId === 'valance' && harmony === 'counterpoint') {
+    return surfaceOverrides
   }
-  const palette = getPaletteById(paletteId, monetSeed, monetHarmonyOrShift)
+  const palette = getPaletteById(paletteId, monetSeed, harmony)
   const mode = resolvedTheme === 'dark' ? palette.dark : palette.light
   const primary = accentScheme === 'swapped' ? mode.secondary : mode.primary
   const secondary = accentScheme === 'swapped' ? mode.primary : mode.secondary
 
-  return {
+  const tokens: Record<string, string> = {
     '--bg-base': mode.surfaces.base,
     '--bg-editor': mode.surfaces.editor,
     '--bg-surface': mode.surfaces.surface,
@@ -738,4 +938,8 @@ export function resolvePaletteTokens(
     '--chart-series-5': mode.chartPalette[4] ?? primary.text,
     '--chart-series-6': mode.chartPalette[5] ?? secondary.text,
   }
+  if (surfaceOverrides) {
+    Object.assign(tokens, surfaceOverrides)
+  }
+  return tokens
 }

@@ -7,11 +7,14 @@ import {
   resolvePaletteTokens,
   type MonetHarmonyMode,
   type PaletteDefinition,
+  type SurfaceMode,
 } from '../styles/colorEngine'
 
 export type ThemePreference = 'system' | 'light' | 'dark'
 export type ResolvedTheme = 'light' | 'dark'
 export type AccentScheme = 'default' | 'swapped'
+
+export type { SurfaceMode }
 
 export interface ThemeModeOptions {
   themeStorageKey?: string
@@ -20,24 +23,53 @@ export interface ThemeModeOptions {
   monetSeedStorageKey?: string
   monetHarmonyStorageKey?: string
   monetHueShiftStorageKey?: string
+  monetFollowSystemStorageKey?: string
+  surfaceModeStorageKey?: string
   defaultTheme?: ThemePreference
   defaultAccent?: AccentScheme
   defaultPalette?: string
   defaultMonetHarmony?: MonetHarmonyMode
+  defaultMonetFollowSystem?: boolean
+  defaultSurfaceMode?: SurfaceMode
+  onFetchSystemAccent?: () => Promise<string | null> | string | null
   syncMetaThemeColor?: boolean
 }
 
-const activeConfig: Required<ThemeModeOptions> = {
+interface InternalThemeConfig {
+  themeStorageKey: string
+  accentStorageKey: string
+  paletteStorageKey: string
+  monetSeedStorageKey: string
+  monetHarmonyStorageKey: string
+  monetHueShiftStorageKey: string
+  monetFollowSystemStorageKey: string
+  surfaceModeStorageKey: string
+  defaultTheme: ThemePreference
+  defaultAccent: AccentScheme
+  defaultPalette: string
+  defaultMonetHarmony: MonetHarmonyMode
+  defaultMonetFollowSystem: boolean
+  defaultSurfaceMode: SurfaceMode
+  onFetchSystemAccent?: () => Promise<string | null> | string | null
+  syncMetaThemeColor: boolean
+}
+
+const activeConfig: InternalThemeConfig = {
   themeStorageKey: 'valance-theme-preference',
   accentStorageKey: 'valance-accent-scheme',
   paletteStorageKey: 'valance-palette-id',
   monetSeedStorageKey: 'valance-monet-seed',
   monetHarmonyStorageKey: 'valance-monet-harmony',
   monetHueShiftStorageKey: 'valance-monet-hue-shift',
+  monetFollowSystemStorageKey: 'valance-monet-follow-system',
+  surfaceModeStorageKey: 'valance-surface-mode',
   defaultTheme: 'system',
   defaultAccent: 'default',
   defaultPalette: 'valance',
   defaultMonetHarmony: 'counterpoint',
+  defaultMonetFollowSystem: false,
+  defaultSurfaceMode: 'monet',
+  onFetchSystemAccent: undefined,
   syncMetaThemeColor: true,
 }
 
@@ -48,8 +80,15 @@ const paletteId = ref<string>('valance')
 const monetSeed = ref<string>('#FA871E')
 const monetHarmony = ref<MonetHarmonyMode>('counterpoint')
 const monetHueShift = ref<number>(148)
+const monetFollowSystem = ref<boolean>(false)
+const systemAccentHex = ref<string | null>(null)
+const surfaceMode = ref<SurfaceMode>('monet')
 let initialized = false
 let mediaQuery: MediaQueryList | null = null
+
+const effectiveMonetSeed = computed(() =>
+  monetFollowSystem.value && systemAccentHex.value ? systemAccentHex.value : monetSeed.value,
+)
 
 export function configureThemeMode(options: ThemeModeOptions): void {
   Object.assign(activeConfig, options)
@@ -84,17 +123,21 @@ function applyPaletteVars(): void {
   if (typeof document === 'undefined') return
   const root = document.documentElement
   root.dataset.palette = paletteId.value
+  root.dataset.surfaceMode = surfaceMode.value
   const tokens = resolvePaletteTokens(
     paletteId.value,
     resolvedTheme.value,
     accentScheme.value,
-    monetSeed.value,
+    effectiveMonetSeed.value,
     monetHarmony.value,
+    surfaceMode.value,
   )
-  if (!tokens) {
-    for (const k of MANAGED_CSS_VARS) {
+  for (const k of MANAGED_CSS_VARS) {
+    if (!tokens || !(k in tokens)) {
       root.style.removeProperty(k)
     }
+  }
+  if (!tokens) {
     syncMetaThemeColor(resolvedTheme.value)
     return
   }
@@ -137,17 +180,41 @@ function commitPalette(nextId: string, save = true): void {
   }
 }
 
+function commitSurfaceMode(nextMode: SurfaceMode, save = true): void {
+  surfaceMode.value = nextMode
+  applyPaletteVars()
+  if (save) {
+    safeSetStorage(activeConfig.surfaceModeStorageKey, nextMode)
+  }
+}
+
+function commitSecondaryStrategy(harmony: MonetHarmonyMode, save = true): void {
+  monetHarmony.value = harmony
+  const generated = getPaletteById('monet', effectiveMonetSeed.value, monetHarmony.value)
+  if (typeof generated.hueShift === 'number') {
+    monetHueShift.value = generated.hueShift
+  }
+  applyPaletteVars()
+  if (save) {
+    safeSetStorage(activeConfig.monetHarmonyStorageKey, harmony)
+  }
+}
+
 function commitMonet(seed: string, harmony?: MonetHarmonyMode, save = true): void {
   monetSeed.value = normalizeHex(seed)
+  monetFollowSystem.value = false
   if (harmony === 'counterpoint' || harmony === 'botanical' || harmony === 'prism') {
     monetHarmony.value = harmony
   }
   paletteId.value = 'monet'
-  const generated = getPaletteById('monet', monetSeed.value, monetHarmony.value)
+  const generated = getPaletteById('monet', effectiveMonetSeed.value, monetHarmony.value)
   if (typeof generated.hueShift === 'number') {
     monetHueShift.value = generated.hueShift
   }
-  if (save) safeSetStorage(activeConfig.paletteStorageKey, 'monet')
+  if (save) {
+    safeSetStorage(activeConfig.paletteStorageKey, 'monet')
+    safeSetStorage(activeConfig.monetFollowSystemStorageKey, 'false')
+  }
   applyPaletteVars()
   if (save) {
     safeSetStorage(activeConfig.monetSeedStorageKey, monetSeed.value)
@@ -155,7 +222,21 @@ function commitMonet(seed: string, harmony?: MonetHarmonyMode, save = true): voi
   }
 }
 
-function runRippleTransition(updateDom: () => void, event?: MouseEvent): void {
+function commitMonetFollowSystem(follow: boolean, save = true): void {
+  monetFollowSystem.value = follow
+  paletteId.value = 'monet'
+  const generated = getPaletteById('monet', effectiveMonetSeed.value, monetHarmony.value)
+  if (typeof generated.hueShift === 'number') {
+    monetHueShift.value = generated.hueShift
+  }
+  applyPaletteVars()
+  if (save) {
+    safeSetStorage(activeConfig.paletteStorageKey, 'monet')
+    safeSetStorage(activeConfig.monetFollowSystemStorageKey, follow ? 'true' : 'false')
+  }
+}
+
+export function runRipple(updateDom: () => void, event?: MouseEvent): void {
   if (typeof document === 'undefined' || typeof window === 'undefined') {
     updateDom()
     return
@@ -189,6 +270,7 @@ function runRippleTransition(updateDom: () => void, event?: MouseEvent): void {
   root.style.setProperty('--ripple-x', xPct)
   root.style.setProperty('--ripple-y', yPct)
   root.style.setProperty('--ripple-radius', endRadius)
+  root.style.setProperty('--ripple-r', endRadius)
   root.dataset.vtKind = 'ripple'
 
   const transition = doc.startViewTransition!(() => {
@@ -218,6 +300,8 @@ export function useThemeMode(options?: ThemeModeOptions) {
     let initialPalette = activeConfig.defaultPalette
     let initialSeed = monetSeed.value
     let initialHarmony: MonetHarmonyMode = activeConfig.defaultMonetHarmony
+    let initialFollowSystem = activeConfig.defaultMonetFollowSystem
+    let initialSurfaceMode: SurfaceMode = activeConfig.defaultSurfaceMode
 
     if (typeof localStorage !== 'undefined' && typeof localStorage?.getItem === 'function') {
       try {
@@ -241,6 +325,14 @@ export function useThemeMode(options?: ThemeModeOptions) {
         if (savedHarmony === 'counterpoint' || savedHarmony === 'botanical' || savedHarmony === 'prism') {
           initialHarmony = savedHarmony
         }
+        const savedFollow = localStorage.getItem(activeConfig.monetFollowSystemStorageKey)
+        if (savedFollow === 'true' || savedFollow === 'false') {
+          initialFollowSystem = savedFollow === 'true'
+        }
+        const savedSurface = localStorage.getItem(activeConfig.surfaceModeStorageKey)
+        if (savedSurface === 'monet' || savedSurface === 'simple' || savedSurface === 'oled') {
+          initialSurfaceMode = savedSurface
+        }
       } catch {
         // ignore storage errors
       }
@@ -249,7 +341,9 @@ export function useThemeMode(options?: ThemeModeOptions) {
     paletteId.value = initialPalette
     monetSeed.value = initialSeed
     monetHarmony.value = initialHarmony
-    const initPal = getPaletteById('monet', initialSeed, initialHarmony)
+    monetFollowSystem.value = initialFollowSystem
+    surfaceMode.value = initialSurfaceMode
+    const initPal = getPaletteById('monet', effectiveMonetSeed.value, initialHarmony)
     monetHueShift.value = initPal.hueShift ?? 148
     commitAccent(initialAccent, false)
     commitPreference(initialTheme, false)
@@ -272,6 +366,9 @@ export function useThemeMode(options?: ThemeModeOptions) {
     if (options?.defaultPalette !== undefined && paletteId.value !== options.defaultPalette) {
       commitPalette(options.defaultPalette, false)
     }
+    if (options?.defaultSurfaceMode !== undefined && surfaceMode.value !== options.defaultSurfaceMode) {
+      commitSurfaceMode(options.defaultSurfaceMode, false)
+    }
   }
 
   function setThemePreference(pref: ThemePreference, event?: MouseEvent): void {
@@ -281,22 +378,36 @@ export function useThemeMode(options?: ThemeModeOptions) {
       commitPreference(pref, true)
       return
     }
-    runRippleTransition(() => {
+    runRipple(() => {
       commitPreference(pref, true)
     }, event)
   }
 
   function setAccentScheme(scheme: AccentScheme, event?: MouseEvent): void {
     if (scheme === accentScheme.value) return
-    runRippleTransition(() => {
+    runRipple(() => {
       commitAccent(scheme, true)
     }, event)
   }
 
   function setPalette(id: string, event?: MouseEvent): void {
     if (id === paletteId.value) return
-    runRippleTransition(() => {
+    runRipple(() => {
       commitPalette(id, true)
+    }, event)
+  }
+
+  function setSurfaceMode(mode: SurfaceMode, event?: MouseEvent): void {
+    if (mode === surfaceMode.value) return
+    runRipple(() => {
+      commitSurfaceMode(mode, true)
+    }, event)
+  }
+
+  function setSecondaryStrategy(mode: MonetHarmonyMode, event?: MouseEvent): void {
+    if (mode === monetHarmony.value) return
+    runRipple(() => {
+      commitSecondaryStrategy(mode, true)
     }, event)
   }
 
@@ -305,13 +416,42 @@ export function useThemeMode(options?: ThemeModeOptions) {
       harmonyOrShift === 'counterpoint' || harmonyOrShift === 'botanical' || harmonyOrShift === 'prism'
         ? harmonyOrShift
         : monetHarmony.value
-    runRippleTransition(() => {
+    runRipple(() => {
       commitMonet(seedHex, nextHarmony, true)
     }, event)
   }
 
+  function updateSystemAccentColor(hex: string | null): void {
+    const clean = hex && hex.trim() ? normalizeHex(hex) : null
+    if (systemAccentHex.value === clean) return
+    systemAccentHex.value = clean
+    if (paletteId.value === 'monet' && monetFollowSystem.value) {
+      applyPaletteVars()
+    }
+  }
+
+  async function setMonetFollowSystem(follow: boolean, event?: MouseEvent): Promise<void> {
+    if (follow && activeConfig.onFetchSystemAccent) {
+      try {
+        const fetched = await activeConfig.onFetchSystemAccent()
+        if (fetched && fetched.trim()) {
+          systemAccentHex.value = normalizeHex(fetched)
+        }
+      } catch {
+        // ignore accent fetch failure
+      }
+    }
+    if (monetFollowSystem.value === follow && paletteId.value === 'monet') {
+      applyPaletteVars()
+      return
+    }
+    runRipple(() => {
+      commitMonetFollowSystem(follow, true)
+    }, event)
+  }
+
   function setMonetHarmony(harmony: MonetHarmonyMode, event?: MouseEvent): void {
-    runRippleTransition(() => {
+    runRipple(() => {
       commitMonet(monetSeed.value, harmony, true)
     }, event)
   }
@@ -332,16 +472,19 @@ export function useThemeMode(options?: ThemeModeOptions) {
   }
 
   const activePalette = computed<PaletteDefinition>(() =>
-    getPaletteById(paletteId.value, monetSeed.value, monetHarmony.value),
+    getPaletteById(paletteId.value, effectiveMonetSeed.value, monetHarmony.value),
   )
 
-  const activeLightBgHex = computed(() =>
-    paletteId.value === 'valance' ? '#FDFCF9' : activePalette.value.light.surfaces.base,
-  )
+  const activeLightBgHex = computed(() => {
+    if (surfaceMode.value !== 'monet') return '#FFFFFF'
+    return paletteId.value === 'valance' ? '#FDFCF9' : activePalette.value.light.surfaces.base
+  })
 
-  const activeDarkBgHex = computed(() =>
-    paletteId.value === 'valance' ? '#273033' : activePalette.value.dark.surfaces.base,
-  )
+  const activeDarkBgHex = computed(() => {
+    if (surfaceMode.value === 'oled') return '#000000'
+    if (surfaceMode.value === 'simple') return '#141414'
+    return paletteId.value === 'valance' ? '#273033' : activePalette.value.dark.surfaces.base
+  })
 
   return {
     themePreference,
@@ -351,17 +494,26 @@ export function useThemeMode(options?: ThemeModeOptions) {
     monetSeed,
     monetHarmony,
     monetHueShift,
+    monetFollowSystem,
+    systemAccentHex,
+    effectiveMonetSeed,
+    surfaceMode,
     activePalette,
     activeLightBgHex,
     activeDarkBgHex,
     setThemePreference,
     setAccentScheme,
     setPalette,
+    setSurfaceMode,
+    setSecondaryStrategy,
     setMonetSeed,
+    setMonetFollowSystem,
+    updateSystemAccentColor,
     setMonetHarmony,
     setMonetHueShift,
     toggleTheme,
     toggleAccent,
+    runRipple,
   }
 }
 
@@ -369,9 +521,11 @@ export function createThemeInitScript(options?: ThemeModeOptions): string {
   const themeKey = options?.themeStorageKey ?? 'valance-theme-preference'
   const accentKey = options?.accentStorageKey ?? 'valance-accent-scheme'
   const paletteKey = options?.paletteStorageKey ?? 'valance-palette-id'
+  const surfaceModeKey = options?.surfaceModeStorageKey ?? 'valance-surface-mode'
   const defaultTheme = options?.defaultTheme ?? 'system'
   const defaultAccent = options?.defaultAccent ?? 'default'
   const defaultPalette = options?.defaultPalette ?? 'valance'
+  const defaultSurfaceMode = options?.defaultSurfaceMode ?? 'monet'
 
   return `(function () {
   try {
@@ -383,6 +537,8 @@ export function createThemeInitScript(options?: ThemeModeOptions): string {
     document.documentElement.dataset.accent = accent === 'swapped' ? 'swapped' : 'default';
     var pal = localStorage.getItem(${JSON.stringify(paletteKey)}) || ${JSON.stringify(defaultPalette)};
     document.documentElement.dataset.palette = pal;
+    var surf = localStorage.getItem(${JSON.stringify(surfaceModeKey)}) || ${JSON.stringify(defaultSurfaceMode)};
+    document.documentElement.dataset.surfaceMode = (surf === 'simple' || surf === 'oled') ? surf : 'monet';
   } catch (e) {}
 })();`
 }

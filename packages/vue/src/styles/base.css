@@ -6,8 +6,13 @@
 *::before,
 *::after {
   box-sizing: border-box;
-  box-shadow: none !important;
   text-shadow: none !important;
+}
+
+*:not(.vl-motion-shadow),
+*:not(.vl-motion-shadow)::before,
+*:not(.vl-motion-shadow)::after {
+  box-shadow: none !important;
 }
 
 html,
@@ -545,5 +550,61 @@ textarea:focus-visible {
   .flat-btn.danger:not(:disabled):hover {
     background-color: var(--accent-danger);
     color: var(--accent-danger-ink);
+  }
+}
+
+/* Global Reduced Motion Fallback (150ms pure opacity fade, zero displacement/scale) */
+@media (prefers-reduced-motion: reduce) {
+  .panel-fade-enter-active,
+  .panel-fade-leave-active,
+  .doc-fade-enter-active,
+  .doc-fade-leave-active,
+  .vl-fade-enter-active,
+  .vl-fade-leave-active,
+  .vl-slide-fade-v-next-enter-active,
+  .vl-slide-fade-v-prev-enter-active,
+  .vl-slide-fade-v-next-leave-active,
+  .vl-slide-fade-v-prev-leave-active,
+  .vl-slide-fade-h-next-enter-active,
+  .vl-slide-fade-h-prev-enter-active,
+  .vl-slide-fade-h-next-leave-active,
+  .vl-slide-fade-h-prev-leave-active,
+  .dock-slide-left-enter-active,
+  .dock-slide-right-enter-active,
+  .dock-slide-left-leave-active,
+  .dock-slide-right-leave-active,
+  .sheet-backdrop-enter-active,
+  .sheet-backdrop-leave-active,
+  .winui-flyout-enter-active,
+  .winui-flyout-leave-active {
+    transition: opacity 150ms ease !important;
+  }
+
+  .panel-fade-enter-from,
+  .panel-fade-leave-to,
+  .doc-fade-enter-from,
+  .doc-fade-leave-to,
+  .vl-fade-enter-from,
+  .vl-fade-leave-to,
+  .vl-slide-fade-v-next-enter-from,
+  .vl-slide-fade-v-next-leave-to,
+  .vl-slide-fade-v-prev-enter-from,
+  .vl-slide-fade-v-prev-leave-to,
+  .vl-slide-fade-h-next-enter-from,
+  .vl-slide-fade-h-next-leave-to,
+  .vl-slide-fade-h-prev-enter-from,
+  .vl-slide-fade-h-prev-leave-to,
+  .dock-slide-left-enter-from,
+  .dock-slide-left-leave-to,
+  .dock-slide-right-enter-from,
+  .dock-slide-right-leave-to {
+    transform: none !important;
+  }
+
+  .vl-slide-h-next-enter-active,
+  .vl-slide-h-next-leave-active,
+  .vl-slide-h-prev-enter-active,
+  .vl-slide-h-prev-leave-active {
+    animation-duration: 150ms !important;
   }
 }

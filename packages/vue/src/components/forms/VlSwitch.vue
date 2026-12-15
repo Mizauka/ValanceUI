@@ -51,18 +51,26 @@ const effectiveSize = computed<'sm' | 'md'>(() => {
 // Exact Flutter metrics:
 // sm: w=40, h=24, thumb=16 (rest 12..16, pressed 29.28), maxTravel=15, maxOverX=10, maxOverY=7
 // md: w=56, h=32, thumb=24 (rest 20..24, pressed 39.04), maxTravel=23, maxOverX=14, maxOverY=10
-// `baseD` is intentionally >= max pressed diameter so GPU transform ONLY downscales (<= 0.76),
-// eliminating Chromium bitmap upscaling blur and jagged sub-pixel border aliasing.
+// The thumb is rendered as a native 1:1 SVG <circle cx cy r> (zero CSS transform scale /
+// zero compositor bitmap caching) so Skia rasterizes crisp vector edges on every frame.
+const SVG_OVERFLOW_PAD = 36
+
 const metrics = computed(() => {
   if (effectiveSize.value === 'sm') {
-    return { w: 40, h: 24, thumb: 16, baseD: 40, maxTravel: 15, maxOverX: 10, maxOverY: 7 }
+    return { w: 40, h: 24, thumb: 16, maxTravel: 15, maxOverX: 10, maxOverY: 7 }
   }
-  return { w: 56, h: 32, thumb: 24, baseD: 52, maxTravel: 23, maxOverX: 14, maxOverY: 10 }
+  return { w: 56, h: 32, thumb: 24, maxTravel: 23, maxOverX: 14, maxOverY: 10 }
+})
+
+const svgViewBox = computed(() => {
+  const m = metrics.value
+  const vw = m.w + SVG_OVERFLOW_PAD * 2
+  const vh = m.h + SVG_OVERFLOW_PAD * 2
+  return `${-SVG_OVERFLOW_PAD} ${-SVG_OVERFLOW_PAD} ${vw} ${vh}`
 })
 
 const trackRef = ref<HTMLElement | null>(null)
 const trackBgRef = ref<HTMLElement | null>(null)
-const thumbRef = ref<HTMLElement | null>(null)
 const thumbCircleRef = ref<SVGCircleElement | null>(null)
 
 const dragging = ref(false)
@@ -210,8 +218,8 @@ function paintDomFrame(): void {
     trackBgEl.style.borderWidth = `${(1 + 2 * clampedVal).toFixed(2)}px`
   }
 
-  const thumbEl = thumbRef.value
-  if (thumbEl) {
+  const circle = thumbCircleRef.value
+  if (circle) {
     const travelSpan = m.w - 9 - m.thumb
     const draggedDiameter = m.h * 1.22
 
@@ -221,15 +229,11 @@ function paintDomFrame(): void {
     const hoverT = reduced || props.disabled ? 0 : Math.max(0, Math.min(1, hoverSpring.value))
     const hoverSize = restSize * (1 + 0.08 * hoverT * Math.max(0, 1 - lift01))
     const targetDiameter = hoverSize + (draggedDiameter - hoverSize) * lift
-    const baseD = m.baseD
-    const gpuScale = Math.max(0.15, Math.min(1.0, targetDiameter / Math.max(1, baseD)))
 
     // Sub-pixel exact center matching Flutter: left = 5 + rawVal * travelSpan, size = restSize
     const restLeft = 5 + rawVal * travelSpan
     const centerX = restLeft + restSize / 2
     const centerY = m.h / 2 + dy
-    const tx = centerX - baseD / 2
-    const ty = centerY - baseD / 2
 
     const baseThumbColor = lerpHex(c.textMuted, c.accentInk, clampedVal)
     const offPressColor = vlPressBrighten(c.textMuted, { isDark: c.isDark, bgHover: c.bgHover })
@@ -239,27 +243,25 @@ function paintDomFrame(): void {
         : baseThumbColor
 
     const thumbRimAlpha = Math.max(0, Math.min(1, lift01 * clampedVal))
-    thumbEl.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${gpuScale.toFixed(4)})`
+    const radius = targetDiameter / 2
 
-    const circle = thumbCircleRef.value
-    if (circle) {
-      circle.setAttribute('fill', thumbColor)
-      if (thumbRimAlpha > 0.02) {
-        const rimColor = vlPressBrighten(c.accentBase, {
-          isDark: c.isDark,
-          bgHover: c.bgHover,
-          amount: lift01 * 0.65,
-        })
-        // Exact 1.5px screen-space vector stroke inside the outer 50-unit radius
-        const strokeUnits = (1.5 / Math.max(8, targetDiameter)) * 100
-        circle.setAttribute('r', (50 - strokeUnits / 2).toFixed(2))
-        circle.setAttribute('stroke', hexWithAlpha(rimColor, thumbRimAlpha))
-        circle.setAttribute('stroke-width', strokeUnits.toFixed(2))
-      } else {
-        circle.setAttribute('r', '50')
-        circle.setAttribute('stroke', 'none')
-        circle.setAttribute('stroke-width', '0')
-      }
+    circle.setAttribute('cx', centerX.toFixed(2))
+    circle.setAttribute('cy', centerY.toFixed(2))
+    circle.setAttribute('fill', thumbColor)
+    if (thumbRimAlpha > 0.02) {
+      const rimColor = vlPressBrighten(c.accentBase, {
+        isDark: c.isDark,
+        bgHover: c.bgHover,
+        amount: lift01 * 0.65,
+      })
+      const strokeW = 1.5
+      circle.setAttribute('r', Math.max(1, radius - strokeW / 2).toFixed(2))
+      circle.setAttribute('stroke', hexWithAlpha(rimColor, thumbRimAlpha))
+      circle.setAttribute('stroke-width', String(strokeW))
+    } else {
+      circle.setAttribute('r', radius.toFixed(2))
+      circle.setAttribute('stroke', 'none')
+      circle.setAttribute('stroke-width', '0')
     }
   }
 }
@@ -561,11 +563,21 @@ onBeforeUnmount(() => {
       @pointerleave="onTrackHover(false, $event)"
     >
       <span ref="trackBgRef" class="vl-switch-track-bg" />
-      <span ref="thumbRef" class="vl-switch-thumb">
-        <svg class="vl-switch-thumb-svg" viewBox="0 0 100 100" aria-hidden="true">
-          <circle ref="thumbCircleRef" cx="50" cy="50" r="50" />
-        </svg>
-      </span>
+      <svg
+        class="vl-switch-thumb-layer"
+        :viewBox="svgViewBox"
+        :width="metrics.w + SVG_OVERFLOW_PAD * 2"
+        :height="metrics.h + SVG_OVERFLOW_PAD * 2"
+        aria-hidden="true"
+      >
+        <circle
+          ref="thumbCircleRef"
+          class="vl-switch-thumb"
+          :cx="5 + (modelValue ? metrics.w - 9 - metrics.thumb : 0) + (modelValue ? metrics.thumb : metrics.thumb - 4) / 2"
+          :cy="metrics.h / 2"
+          :r="(modelValue ? metrics.thumb : metrics.thumb - 4) / 2"
+        />
+      </svg>
     </span>
   </button>
 </template>
@@ -669,39 +681,25 @@ onBeforeUnmount(() => {
   border-width: 3px;
 }
 
-.vl-switch-thumb {
+.vl-switch-thumb-layer {
   position: absolute;
-  left: 0;
-  top: 0;
+  left: -36px;
+  top: -36px;
   display: block;
-  transform-origin: center center;
-  will-change: transform;
+  overflow: visible;
   pointer-events: none;
+  shape-rendering: geometricPrecision;
 }
 
-.vl-switch-thumb-svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
+.vl-switch-thumb {
   fill: var(--text-muted);
 }
 
-.vl-switch-track.sz-sm .vl-switch-thumb {
-  width: 40px;
-  height: 40px;
-}
-
-.vl-switch-track.sz-md .vl-switch-thumb {
-  width: 52px;
-  height: 52px;
-}
-
-.vl-switch-track.checked.t-primary .vl-switch-thumb-svg {
+.vl-switch-track.checked.t-primary .vl-switch-thumb {
   fill: var(--accent-primary-ink);
 }
 
-.vl-switch-track.checked.t-secondary .vl-switch-thumb-svg {
+.vl-switch-track.checked.t-secondary .vl-switch-thumb {
   fill: var(--accent-secondary-ink);
 }
 </style>

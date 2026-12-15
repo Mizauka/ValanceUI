@@ -11,6 +11,7 @@ withDefaults(
     scrollable?: boolean
     padded?: boolean
     headerBorder?: boolean
+    surface?: 'surface' | 'base' | 'elevated' | 'sidebar'
   }>(),
   {
     badgeTone: 'secondary',
@@ -18,12 +19,13 @@ withDefaults(
     scrollable: true,
     padded: false,
     headerBorder: false,
+    surface: 'surface',
   },
 )
 </script>
 
 <template>
-  <section class="vl-panel shape-rect">
+  <section class="vl-panel shape-rect" :class="`surf-${surface}`">
     <div v-if="!hideHeader" class="vl-panel-header shape-rect" :class="{ bordered: headerBorder }">
       <span class="vl-panel-title">{{ title }}</span>
       <div class="vl-panel-header-right">
@@ -58,6 +60,18 @@ withDefaults(
   overflow: hidden;
   min-width: 0;
   min-height: 0;
+}
+
+.vl-panel.surf-base {
+  background-color: var(--bg-base);
+}
+
+.vl-panel.surf-elevated {
+  background-color: var(--bg-elevated);
+}
+
+.vl-panel.surf-sidebar {
+  background-color: var(--bg-sidebar, var(--bg-surface));
 }
 
 .vl-panel-header {

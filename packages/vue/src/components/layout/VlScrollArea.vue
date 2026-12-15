@@ -5,10 +5,14 @@ const props = withDefaults(
   defineProps<{
     orientation?: 'vertical' | 'horizontal'
     wheelHorizontal?: boolean
+    maxHeight?: string
+    padding?: string
   }>(),
   {
     orientation: 'vertical',
     wheelHorizontal: false,
+    maxHeight: undefined,
+    padding: undefined,
   },
 )
 
@@ -222,11 +226,17 @@ defineExpose({
 </script>
 
 <template>
-  <div class="vl-csa-root" :class="`csa-${orientation}`">
+  <div
+    class="vl-csa-root"
+    :class="`csa-${orientation}`"
+    :style="maxHeight ? { maxHeight } : undefined"
+    :data-no-drawer-gesture="orientation === 'horizontal' ? '' : undefined"
+  >
     <div
       ref="viewportRef"
       class="vl-csa-viewport"
       :class="`csa-vp-${orientation}`"
+      :style="padding ? { padding } : undefined"
       @scroll="handleScroll"
       @wheel="handleWheel"
     >

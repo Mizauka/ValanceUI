@@ -5,7 +5,7 @@ withDefaults(
     subtitle?: string
     surface?: 'surface' | 'elevated' | 'base' | 'activity'
     accentSide?: 'none' | 'left' | 'top'
-    accentTone?: 'primary' | 'secondary' | 'danger' | 'success' | 'neutral'
+    accentTone?: 'primary' | 'secondary' | 'danger' | 'success' | 'warning' | 'info' | 'neutral'
     bordered?: boolean
     interactive?: boolean
     padding?: 'none' | 'sm' | 'md' | 'lg'
@@ -134,6 +134,14 @@ withDefaults(
 
 .vl-card.tone-success .vl-card-accent {
   background-color: var(--accent-success);
+}
+
+.vl-card.tone-warning .vl-card-accent {
+  background-color: var(--accent-warning);
+}
+
+.vl-card.tone-info .vl-card-accent {
+  background-color: var(--accent-info);
 }
 
 .vl-card.tone-neutral .vl-card-accent {

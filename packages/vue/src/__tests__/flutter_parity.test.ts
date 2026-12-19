@@ -177,23 +177,29 @@ describe('Flutter v0.5 parity — Motion, Springs & Color Engine', () => {
 
     expect(track.classes()).toContain('sz-sm')
     expect(trackBg.exists()).toBe(true)
-    // OFF state: 1px border & 12px resting diameter downscaled from 40px supersampled base (12 / 40 = 0.30)
+    // OFF state: 1px border & 12px resting diameter rendered natively as SVG r=6.00
     expect(trackBg.attributes('style')).toMatch(/border-width:\s*1(?:\.00)?px/)
-    expect(thumb.attributes('style')).toContain('scale(0.3000)')
+    expect(thumb.attributes('r')).toBe('6.00')
 
     await sw.setProps({ modelValue: true })
     await sw.vm.$nextTick()
-    // ON state (md: 24px resting diameter downscaled from 52px supersampled base = 0.4615)
+    // ON state (md: 24px resting diameter rendered natively as SVG r=12.00)
     const swOn = mount(VlSwitch, {
       props: { modelValue: true, size: 'md', label: 'Large Switch' },
     })
     expect(swOn.find('.vl-switch-track').classes()).toContain('sz-md')
     expect(swOn.find('.vl-switch-track-bg').attributes('style')).toMatch(/border-width:\s*3(?:\.00)?px/)
-    expect(swOn.find('.vl-switch-thumb').attributes('style')).toContain('scale(0.4615)')
+    expect(swOn.find('.vl-switch-thumb').attributes('r')).toBe('12.00')
 
-    // Drag across track commits toggle cleanly (OFF -> ON)
+    // Drag across track commits toggle cleanly (OFF -> ON) and Vue re-render never clobbers SVG r/cx
     const swDrag = mount(VlSwitch, { props: { modelValue: false, size: 'sm' } })
+    const dragCircle = swDrag.find('.vl-switch-thumb').element as SVGCircleElement
     await swDrag.find('.vl-switch-track').trigger('pointerdown', { clientX: 10, clientY: 12, pointerId: 9, button: 0, pointerType: 'mouse' })
+    dragCircle.setAttribute('cx', '18.50')
+    dragCircle.setAttribute('r', '14.00')
+    await swDrag.setProps({ label: 'Updated while dragging' })
+    expect(dragCircle.getAttribute('cx')).toBe('18.50')
+    expect(dragCircle.getAttribute('r')).toBe('14.00')
     window.dispatchEvent(new PointerEvent('pointermove', { clientX: 35, clientY: 12, pointerId: 9, pointerType: 'mouse' }))
     window.dispatchEvent(new PointerEvent('pointerup', { clientX: 35, clientY: 12, pointerId: 9, pointerType: 'mouse' }))
     expect(swDrag.emitted('update:modelValue')?.[0]).toEqual([true])

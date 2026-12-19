@@ -5,7 +5,7 @@ export default defineConfig({
   base: process.env.VITE_BASE || '/',
   plugins: [vue()],
   optimizeDeps: {
-    exclude: ['@valance-ui/vue'],
+    exclude: ['@mizauka/valance-ui-vue'],
   },
   server: {
     host: true,

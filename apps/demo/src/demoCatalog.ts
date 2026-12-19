@@ -1,4 +1,4 @@
-import type { IconName, SideNavGroup } from '@valance-ui/vue'
+import type { IconName, SideNavGroup } from '@mizauka/valance-ui-vue'
 
 export interface DemoSectionMeta {
   id: string

@@ -1,11 +1,11 @@
 {
-  "name": "@valance-ui/blog-template",
-  "version": "1.0.0",
+  "name": "@mizauka/valance-ui-blog-template",
+  "version": "0.5.0-alpha.1",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@valance-ui/vitepress-theme": "workspace:*",
-    "@valance-ui/vue": "workspace:*",
+    "@mizauka/valance-ui-vitepress-theme": "workspace:*",
+    "@mizauka/valance-ui-vue": "workspace:*",
     "vitepress": "^1.6.3",
     "vue": "^3.5.13"
   },

@@ -11,7 +11,7 @@ import {
   type AccentScheme,
   type SegmentOption,
   type ThemePreference,
-} from '@valance-ui/vue'
+} from '@mizauka/valance-ui-vue'
 import { useDemoI18n } from '../i18n'
 
 const { t } = useDemoI18n()

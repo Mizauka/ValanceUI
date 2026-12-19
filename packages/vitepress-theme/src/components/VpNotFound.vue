@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { VlEmptyState } from '@valance-ui/vue'
+import { VlEmptyState } from '@mizauka/valance-ui-vue'
 import { useBlogState } from '../composables/useBlogState'
 
 const { openPath } = useBlogState()

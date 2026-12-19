@@ -41,7 +41,7 @@ import {
   type BottomDockItem,
   type CommandPaletteItem,
   type SegmentOption,
-} from '@valance-ui/vue'
+} from '@mizauka/valance-ui-vue'
 import VpSidebarPanel from './VpSidebarPanel.vue'
 import VpRightOutline from './VpRightOutline.vue'
 import VpBlogHome from './VpBlogHome.vue'

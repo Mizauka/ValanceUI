@@ -19,7 +19,7 @@ import {
   useToast,
   type RadioOption,
   type SelectOption,
-} from '@valance-ui/vue'
+} from '@mizauka/valance-ui-vue'
 import { useDemoI18n } from '../i18n'
 
 const { t } = useDemoI18n()

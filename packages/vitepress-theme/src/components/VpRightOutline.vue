@@ -6,7 +6,7 @@ import {
   VlEmptyState,
   VlPanel,
   VlTag,
-} from '@valance-ui/vue'
+} from '@mizauka/valance-ui-vue'
 import { useBlogState } from '../composables/useBlogState'
 
 const emit = defineEmits<{

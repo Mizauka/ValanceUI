@@ -15,7 +15,7 @@ export default defineConfig({
     },
     cssCodeSplit: false,
     rollupOptions: {
-      external: ['vue', 'vitepress', 'vitepress/client', /^@valance-ui\/vue/],
+      external: ['vue', 'vitepress', 'vitepress/client', /^@mizauka\/valance-ui-vue/],
       output: {
         assetFileNames: (assetInfo) => {
           if (assetInfo.name?.endsWith('.css')) return 'style.css'

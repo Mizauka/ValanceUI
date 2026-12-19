@@ -1,4 +1,4 @@
-# Valance UI (`@valance-ui/*`)
+# Valance UI (`@mizauka/valance-ui-*`)
 
 基于 **CatsOnPlains** 与 **The-Valence-Project** 提炼而成的普适 **Vue 3 扁平几何 + M3 Expressive 设计系统、组件库、交互演示台、VitePress 主题与博客模板**。
 
@@ -43,10 +43,24 @@
 
 | 包 / 应用 | 路径 | 说明 |
 |---|---|---|
-| `@valance-ui/vue` | `packages/vue` | 核心 Vue 3 组件库（63+ 组件、88 个几何 SVG 图标、35 种 M3E 矢量图形、8 个 Composables、Monet/Pride 取色引擎） |
-| `@valance-ui/vitepress-theme` | `packages/vitepress-theme` | VitePress 扁平几何工作台 & 博客主题（含 Node 安全入口 `@valance-ui/vitepress-theme/config`） |
-| `@valance-ui/demo` | `apps/demo` | 设计系统与组件交互式演示应用（11 个专题视图 + `Ctrl+K` 命令搜索面板） |
-| `@valance-ui/blog-template` | `apps/blog-template` | 使用 `@valance-ui/vitepress-theme` 构建的 VitePress 博客网站模板 |
+| `@mizauka/valance-ui-vue` | `packages/vue` | 核心 Vue 3 组件库（110+ 组件、几何 SVG 图标、35 种 M3E 矢量图形、Composables、Monet/Pride 取色引擎、弹簧物理引擎） |
+| `@mizauka/valance-ui-vitepress-theme` | `packages/vitepress-theme` | VitePress 扁平几何工作台 & 博客主题（含 Node 安全入口 `@mizauka/valance-ui-vitepress-theme/config`） |
+| `@mizauka/valance-ui-demo` | `apps/demo` | 设计系统与组件交互式演示应用（11 个专题视图 + `Ctrl+K` 命令搜索面板） |
+| `@mizauka/valance-ui-blog-template` | `apps/blog-template` | 使用 `@mizauka/valance-ui-vitepress-theme` 构建的 VitePress 博客网站模板 |
+
+---
+
+## 安装（npm）
+
+```bash
+# 核心 Vue 3 组件库（当前预发布通道 alpha）
+pnpm add @mizauka/valance-ui-vue@alpha
+
+# 如需 VitePress 博客与工作台主题
+pnpm add @mizauka/valance-ui-vitepress-theme@alpha
+```
+
+> 详细组件与主题接入方式见 [`packages/vue/README.md`](./packages/vue/README.md) 与 [`packages/vitepress-theme/README.md`](./packages/vitepress-theme/README.md)。
 
 ---
 
@@ -65,10 +79,11 @@ pnpm typecheck    # 全仓库 TypeScript 类型检查
 
 - **CI（`.github/workflows/ci.yml`）**：每次 Push / PR 自动执行 `pnpm test`、`pnpm build` 与 `pnpm typecheck`。
 - **Pages 自动部署（`.github/workflows/deploy-pages.yml`）**：推送至 `main` 后自动构建 Demo 站与博客模板，分别发布至 `/ValanceUI/` 与 `/ValanceUI/blog/`。
+- **npm 自动发布（`.github/workflows/publish.yml`）**：推送 `v*` tag 或手动触发 `workflow_dispatch` 时，自动运行测试、构建、类型检查并发布 `@mizauka/valance-ui-vue` 与 `@mizauka/valance-ui-vitepress-theme` 至 npm（需在仓库 Secrets 中配置 `NPM_TOKEN`）。
 
 ---
 
 ## 关联业务仓库
 
-1. **[The-Valence-Project](https://github.com/Mizauka/The-Valence-Project)**：药历与血药浓度工作台，全面接入 `@valance-ui/vue` 三档响应式工作台、手势导航、自绘表单与返回栈。
-2. **[CatsOnPlains](https://github.com/Mizauka/CatsOnPlains)**：长篇阅读工作台（`Site/`），接入 `@valance-ui/vue` 壳层、Desktop 三栏 / Tablet 双栏 / Phone 推挤抽屉与二合一停靠面板。
+1. **[The-Valence-Project](https://github.com/Mizauka/The-Valence-Project)**：药历与血药浓度工作台，全面接入 `@mizauka/valance-ui-vue` 三档响应式工作台、手势导航、自绘表单与返回栈。
+2. **[CatsOnPlains](https://github.com/Mizauka/CatsOnPlains)**：长篇阅读工作台（`Site/`），接入 `@mizauka/valance-ui-vue` 壳层、Desktop 三栏 / Tablet 双栏 / Phone 推挤抽屉与二合一停靠面板。

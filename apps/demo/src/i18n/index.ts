@@ -1,5 +1,5 @@
 import { computed, watch } from 'vue'
-import { useLocale, type SideNavGroup, type ValanceLocale } from '@valance-ui/vue'
+import { useLocale, type SideNavGroup, type ValanceLocale } from '@mizauka/valance-ui-vue'
 import { DEMO_SECTIONS, buildDemoNavGroups } from '../demoCatalog'
 import type { DemoMessages } from './types'
 import { DEMO_ZH_CN } from './zh-CN'

@@ -231,8 +231,8 @@ const { pressed, elasticStyle, onPointerDown } = useElasticPress(btnRef, {
   background-color: color-mix(in srgb, var(--bg-chip) 91%, #000000);
 }
 
-:global([data-theme='dark']) .vl-btn.v-neutral:not(:disabled):active,
-:global([data-theme='dark']) .vl-btn.v-neutral:not(:disabled).is-pressed {
+[data-theme='dark'] .vl-btn.v-neutral:not(:disabled):active,
+[data-theme='dark'] .vl-btn.v-neutral:not(:disabled).is-pressed {
   background-color: color-mix(in srgb, var(--bg-chip) 90%, #ffffff);
 }
 
@@ -284,8 +284,8 @@ const { pressed, elasticStyle, onPointerDown } = useElasticPress(btnRef, {
   background-color: color-mix(in srgb, var(--accent-primary-soft) 91%, #000000);
 }
 
-:global([data-theme='dark']) .vl-btn.v-primary-soft:not(:disabled):active,
-:global([data-theme='dark']) .vl-btn.v-primary-soft:not(:disabled).is-pressed {
+[data-theme='dark'] .vl-btn.v-primary-soft:not(:disabled):active,
+[data-theme='dark'] .vl-btn.v-primary-soft:not(:disabled).is-pressed {
   background-color: color-mix(in srgb, var(--accent-primary-soft) 90%, #ffffff);
 }
 
@@ -316,8 +316,8 @@ const { pressed, elasticStyle, onPointerDown } = useElasticPress(btnRef, {
   background-color: color-mix(in srgb, var(--accent-secondary-soft) 91%, #000000);
 }
 
-:global([data-theme='dark']) .vl-btn.v-secondary:not(:disabled):active,
-:global([data-theme='dark']) .vl-btn.v-secondary:not(:disabled).is-pressed {
+[data-theme='dark'] .vl-btn.v-secondary:not(:disabled):active,
+[data-theme='dark'] .vl-btn.v-secondary:not(:disabled).is-pressed {
   background-color: color-mix(in srgb, var(--accent-secondary-soft) 90%, #ffffff);
 }
 
@@ -341,8 +341,8 @@ const { pressed, elasticStyle, onPointerDown } = useElasticPress(btnRef, {
   border-color: var(--accent-primary);
 }
 
-:global([data-theme='dark']) .vl-btn.v-outline:not(:disabled):active,
-:global([data-theme='dark']) .vl-btn.v-outline:not(:disabled).is-pressed {
+[data-theme='dark'] .vl-btn.v-outline:not(:disabled):active,
+[data-theme='dark'] .vl-btn.v-outline:not(:disabled).is-pressed {
   background-color: color-mix(in srgb, var(--bg-hover) 92%, #ffffff);
 }
 
@@ -370,8 +370,8 @@ const { pressed, elasticStyle, onPointerDown } = useElasticPress(btnRef, {
   color: var(--text-primary);
 }
 
-:global([data-theme='dark']) .vl-btn.v-ghost:not(:disabled):active,
-:global([data-theme='dark']) .vl-btn.v-ghost:not(:disabled).is-pressed {
+[data-theme='dark'] .vl-btn.v-ghost:not(:disabled):active,
+[data-theme='dark'] .vl-btn.v-ghost:not(:disabled).is-pressed {
   background-color: color-mix(in srgb, var(--bg-hover) 92%, #ffffff);
 }
 

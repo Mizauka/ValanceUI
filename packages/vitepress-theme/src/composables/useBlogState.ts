@@ -4,7 +4,7 @@ import {
   useViewportTier,
   type TabBarItem,
   type IconName,
-} from '@valance-ui/vue'
+} from '@mizauka/valance-ui-vue'
 import type { BlogPostMeta, ValanceThemeConfig, ValanceThemeOptions } from '../types'
 
 export type BlogActivitySection = 'explorer' | 'search' | 'archive' | 'settings'

@@ -46,6 +46,20 @@ export function defineValanceConfig(
     defaultPalette: config.defaultPalette ?? config.themeConfig?.paletteDefault ?? 'valance',
   })
 
+  const requiredNoExternal = [
+    '@mizauka/valance-ui-vue',
+    '@mizauka/valance-ui-vitepress-theme',
+  ]
+  const userNoExternal = config.vite?.ssr?.noExternal
+  const mergedNoExternal =
+    userNoExternal === true
+      ? true
+      : Array.isArray(userNoExternal)
+        ? [...new Set([...userNoExternal, ...requiredNoExternal])]
+        : userNoExternal
+          ? [userNoExternal, ...requiredNoExternal]
+          : requiredNoExternal
+
   return defineConfig({
     ...config,
     appearance: false,
@@ -56,7 +70,8 @@ export function defineValanceConfig(
     vite: {
       ...config.vite,
       ssr: {
-        noExternal: ['@valance-ui/vue', '@valance-ui/vitepress-theme'],
+        ...config.vite?.ssr,
+        noExternal: mergedNoExternal,
       },
     },
   } as UserConfig<DefaultTheme.Config>)

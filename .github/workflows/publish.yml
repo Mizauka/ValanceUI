@@ -41,7 +41,7 @@ jobs:
         run: pnpm test
 
       - name: Build packages
-        run: pnpm build:vue && pnpm build:theme
+        run: pnpm build:vue && pnpm build:react && pnpm build:theme
 
       - name: Typecheck workspace
         run: pnpm typecheck
@@ -60,6 +60,7 @@ jobs:
               *) TAG="latest" ;;
             esac
           fi
-          echo "Publishing @mizauka/valance-ui-vue and @mizauka/valance-ui-vitepress-theme with tag: $TAG"
+          echo "Publishing @mizauka/valance-ui-vue, @mizauka/valance-ui-react, and @mizauka/valance-ui-vitepress-theme with tag: $TAG"
           pnpm --filter @mizauka/valance-ui-vue publish --access public --tag "$TAG" --no-git-checks
+          pnpm --filter @mizauka/valance-ui-react publish --access public --tag "$TAG" --no-git-checks
           pnpm --filter @mizauka/valance-ui-vitepress-theme publish --access public --tag "$TAG" --no-git-checks

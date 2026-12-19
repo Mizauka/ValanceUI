@@ -1,0 +1,70 @@
+{
+  "name": "@mizauka/valance-ui-react",
+  "version": "0.5.0-alpha.1",
+  "description": "Valance UI — Flat Geometric + Material 3 Expressive React 18/19 Design System & Component Library",
+  "license": "MIT",
+  "author": "Mizauka",
+  "homepage": "https://mizauka.github.io/ValanceUI/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mizauka/ValanceUI.git",
+    "directory": "packages/react"
+  },
+  "bugs": {
+    "url": "https://github.com/Mizauka/ValanceUI/issues"
+  },
+  "keywords": [
+    "react",
+    "react18",
+    "react19",
+    "ui",
+    "components",
+    "design-system",
+    "material-3-expressive",
+    "flat-geometric",
+    "monet-theme",
+    "spring-physics",
+    "valance-ui"
+  ],
+  "type": "module",
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs"
+    },
+    "./style.css": "./dist/style.css",
+    "./tokens.css": "./dist/tokens.css",
+    "./base.css": "./dist/base.css",
+    "./prose.css": "./dist/prose.css",
+    "./workbench.css": "./dist/workbench.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": [
+    "**/*.css",
+    "./dist/index.mjs"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0"
+  },
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json && node scripts/copy-css.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "pnpm run build"
+  }
+}

@@ -8,7 +8,7 @@ tags:
   - 文档
 ---
 
-本博客模板由 `@valance-ui/vitepress-theme` 与 `@valance-ui/vue` 强力驱动，延续 **CatsOnPlains** 与 **The Valence Project** 的扁平几何工作台美学，并针对 Safari ProMotion 120Hz 刷新率完成了全链路交互重构。
+本博客模板由 `@mizauka/valance-ui-vitepress-theme` 与 `@mizauka/valance-ui-vue` 强力驱动，延续 **CatsOnPlains** 与 **The Valence Project** 的扁平几何工作台美学，并针对 Safari ProMotion 120Hz 刷新率完成了全链路交互重构。
 
 ## 核心特性概览
 
@@ -24,7 +24,7 @@ tags:
 在 `docs/.vitepress/config.mts` 中通过 `defineValanceConfig` 即可一键启用防闪烁首屏脚本（同步恢复主题明暗、主辅对调与 Monet 调色板）并自定义站点元信息：
 
 ```ts
-import { defineValanceConfig } from '@valance-ui/vitepress-theme/config'
+import { defineValanceConfig } from '@mizauka/valance-ui-vitepress-theme/config'
 
 export default defineValanceConfig({
   title: 'My Valance Blog',

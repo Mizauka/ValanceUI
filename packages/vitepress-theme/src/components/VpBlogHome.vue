@@ -12,7 +12,7 @@ import {
   VlStatTile,
   VlTag,
   type SegmentOption,
-} from '@valance-ui/vue'
+} from '@mizauka/valance-ui-vue'
 import { useBlogState, normalizeBlogPath } from '../composables/useBlogState'
 
 const {

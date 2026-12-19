@@ -3,15 +3,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:vue": "pnpm --filter @valance-ui/vue build",
-    "build:theme": "pnpm --filter @valance-ui/vitepress-theme build",
-    "build:demo": "pnpm --filter @valance-ui/demo build",
-    "build:blog": "pnpm --filter @valance-ui/blog-template build",
+    "build:vue": "pnpm --filter @mizauka/valance-ui-vue build",
+    "build:theme": "pnpm --filter @mizauka/valance-ui-vitepress-theme build",
+    "build:demo": "pnpm --filter @mizauka/valance-ui-demo build",
+    "build:blog": "pnpm --filter @mizauka/valance-ui-blog-template build",
     "build": "pnpm build:vue && pnpm build:theme && pnpm build:demo && pnpm build:blog",
-    "dev:demo": "pnpm --filter @valance-ui/demo dev",
-    "dev:blog": "pnpm --filter @valance-ui/blog-template dev",
-    "typecheck": "pnpm --filter @valance-ui/vue typecheck && pnpm --filter @valance-ui/vitepress-theme typecheck && pnpm --filter @valance-ui/demo typecheck",
-    "test": "pnpm --filter @valance-ui/vue test"
+    "dev:demo": "pnpm --filter @mizauka/valance-ui-demo dev",
+    "dev:blog": "pnpm --filter @mizauka/valance-ui-blog-template dev",
+    "typecheck": "pnpm --filter @mizauka/valance-ui-vue typecheck && pnpm --filter @mizauka/valance-ui-vitepress-theme typecheck && pnpm --filter @mizauka/valance-ui-demo typecheck",
+    "test": "pnpm --filter @mizauka/valance-ui-vue test",
+    "pack:vue": "pnpm --filter @mizauka/valance-ui-vue pack",
+    "pack:theme": "pnpm --filter @mizauka/valance-ui-vitepress-theme pack",
+    "publish:vue": "pnpm --filter @mizauka/valance-ui-vue publish --access public",
+    "publish:theme": "pnpm --filter @mizauka/valance-ui-vitepress-theme publish --access public"
   },
   "devDependencies": {
     "@types/node": "^22.13.0",

@@ -275,8 +275,8 @@ const hostStyle = computed<CSSProperties>(() => {
   color: var(--text-primary);
 }
 
-:global([data-theme='dark']) .vl-icon-btn:not(:disabled):active .vl-icon-btn-visual,
-:global([data-theme='dark']) .vl-icon-btn:not(:disabled).is-pressed .vl-icon-btn-visual {
+[data-theme='dark'] .vl-icon-btn:not(:disabled):active .vl-icon-btn-visual,
+[data-theme='dark'] .vl-icon-btn:not(:disabled).is-pressed .vl-icon-btn-visual {
   background-color: color-mix(in srgb, var(--bg-hover) 90%, #ffffff);
 }
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { VlAccordion, VlBadge, VlTag, VlIcon } from '@valance-ui/vue'
+import { VlAccordion, VlBadge, VlTag, VlIcon } from '@mizauka/valance-ui-vue'
 import { useBlogState } from '../composables/useBlogState'
 import type { BlogPostMeta } from '../types'
 

@@ -434,8 +434,8 @@ onBeforeUnmount(() => {
   color: var(--text-primary);
 }
 
-:global([data-theme='dark']) .vl-morph-option:active,
-:global([data-theme='dark']) .vl-morph-option.is-pressed {
+[data-theme='dark'] .vl-morph-option:active,
+[data-theme='dark'] .vl-morph-option.is-pressed {
   background-color: color-mix(in srgb, var(--bg-chip) 90%, #ffffff);
 }
 

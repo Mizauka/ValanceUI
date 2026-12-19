@@ -1,4 +1,4 @@
-import type { IconName } from '@valance-ui/vue'
+import type { IconName } from '@mizauka/valance-ui-vue'
 
 export interface BlogPostMeta {
   url: string

@@ -52,7 +52,7 @@ import {
   clearBackHandlers,
 } from '../index'
 
-describe('@valance-ui/vue core components', () => {
+describe('@mizauka/valance-ui-vue core components', () => {
   beforeEach(() => {
     const store: Record<string, string> = {}
     if (typeof localStorage === 'undefined' || typeof localStorage?.clear !== 'function') {

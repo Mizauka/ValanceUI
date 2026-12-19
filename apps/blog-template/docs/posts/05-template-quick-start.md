@@ -39,8 +39,8 @@ description: 显示在首页文章卡片中的摘要描述。
 ## 本地开发与构建命令
 
 ```bash
-pnpm --filter @valance-ui/blog-template dev
-pnpm --filter @valance-ui/blog-template build
+pnpm --filter @mizauka/valance-ui-blog-template dev
+pnpm --filter @mizauka/valance-ui-blog-template build
 ```
 
 ## 快捷按键与内置能力

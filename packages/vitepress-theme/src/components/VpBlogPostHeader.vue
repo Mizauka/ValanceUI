@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { VlBadge, VlTag } from '@valance-ui/vue'
+import { VlBadge, VlTag } from '@mizauka/valance-ui-vue'
 import { useBlogState, normalizeBlogPath } from '../composables/useBlogState'
 
 const props = defineProps<{

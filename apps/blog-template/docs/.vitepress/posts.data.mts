@@ -1,5 +1,5 @@
 import { createContentLoader } from 'vitepress'
-import type { BlogPostMeta } from '@valance-ui/vitepress-theme'
+import type { BlogPostMeta } from '@mizauka/valance-ui-vitepress-theme'
 
 declare const data: BlogPostMeta[]
 export { data }

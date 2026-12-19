@@ -17,7 +17,7 @@ import {
   type SegmentOption,
   type ThemePreference,
   type AccentScheme,
-} from '@valance-ui/vue'
+} from '@mizauka/valance-ui-vue'
 import {
   useBlogState,
   normalizeBlogPath,

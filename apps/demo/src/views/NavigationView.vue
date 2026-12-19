@@ -21,8 +21,8 @@ import {
   type SideNavGroup,
   type TabBarItem,
   type TabOption,
-} from '@valance-ui/vue'
-import { VlSteps, type StepItem } from '@valance-ui/vue'
+} from '@mizauka/valance-ui-vue'
+import { VlSteps, type StepItem } from '@mizauka/valance-ui-vue'
 import { useDemoI18n } from '../i18n'
 
 const { t } = useDemoI18n()

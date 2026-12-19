@@ -1,7 +1,30 @@
 {
-  "name": "@valance-ui/vue",
-  "version": "1.0.0",
-  "description": "Valance UI — Flat Geometric Vue 3 Design System & Component Library",
+  "name": "@mizauka/valance-ui-vue",
+  "version": "0.5.0-alpha.1",
+  "description": "Valance UI — Flat Geometric + Material 3 Expressive Vue 3 Design System & Component Library",
+  "license": "MIT",
+  "author": "Mizauka",
+  "homepage": "https://mizauka.github.io/ValanceUI/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mizauka/ValanceUI.git",
+    "directory": "packages/vue"
+  },
+  "bugs": {
+    "url": "https://github.com/Mizauka/ValanceUI/issues"
+  },
+  "keywords": [
+    "vue",
+    "vue3",
+    "ui",
+    "components",
+    "design-system",
+    "material-3-expressive",
+    "flat-geometric",
+    "monet-theme",
+    "spring-physics",
+    "valance-ui"
+  ],
   "type": "module",
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
@@ -15,17 +38,31 @@
     "./tokens.css": "./dist/tokens.css",
     "./base.css": "./dist/base.css",
     "./prose.css": "./dist/prose.css",
-    "./workbench.css": "./dist/workbench.css"
+    "./workbench.css": "./dist/workbench.css",
+    "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
+  "sideEffects": [
+    "**/*.css",
+    "./dist/index.mjs"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "peerDependencies": {
     "vue": "^3.5.0"
   },
   "scripts": {
     "build": "vite build && vue-tsc -p tsconfig.build.json && node scripts/copy-css.mjs",
     "typecheck": "vue-tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepublishOnly": "pnpm run build"
   }
 }

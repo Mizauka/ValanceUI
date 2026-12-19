@@ -1,374 +1,518 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import '../../styles/data-charts.css'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { VlIcon } from '../icons/VlIcon'
 import type { IconName } from '../icons/iconRegistry'
-import { VlShape } from '../primitives'
-import { VlChartOverviewScrubber, VlChartTooltipDot } from '../charts'
+import { VlBadge, VlButton, VlShape } from '../primitives'
+import type { M3ShapeName } from '../../styles/m3Shapes'
+import { useLocale } from '../../hooks/useLocale'
+import { useThemeMode } from '../../hooks/useThemeMode'
+import { useToast } from '../../hooks/useToast'
+import { normalizeHex, pickInkForBackground } from '../../styles/colorEngine'
 
-// ─── VlProgress (Linear + Circular Ring + Indeterminate) ─────────────
+export {
+  VlLineChart,
+  type ChartPoint,
+  type ChartMarkerPoint,
+  type ChartSeriesInput,
+  type ChartReferenceLine,
+  type VlLineChartProps,
+} from './VlLineChart'
+
+// ─── VlProgress (1:1 Vue Parity: linear | ring/circular | morph) ─────
+const MORPH_MILESTONES: M3ShapeName[] = [
+  'circle',
+  'cookie-4',
+  'clover-4',
+  'sunny',
+  'flower',
+  'cookie-9',
+]
+
 export function VlProgress({
   value = 0,
   max = 100,
   variant = 'linear',
+  shape = 'pill',
   tone = 'primary',
+  height = 6,
+  ringSize,
+  size = 48,
+  ringStroke,
+  strokeWidth = 4,
   indeterminate = false,
   showLabel = false,
-  size = 44,
-  strokeWidth = 4,
-  color,
+  label,
+  morphShapes,
   className = '',
 }: {
   value?: number
   max?: number
-  variant?: 'linear' | 'circular'
-  tone?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'info'
+  variant?: 'linear' | 'ring' | 'circular' | 'morph'
+  shape?: 'pill' | 'rect'
+  tone?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'info' | 'neutral'
+  height?: number
+  ringSize?: number
+  /** Alias for `ringSize` */
+  size?: number
+  ringStroke?: number
+  /** Alias for `ringStroke` */
+  strokeWidth?: number
   indeterminate?: boolean
   showLabel?: boolean
-  size?: number
-  strokeWidth?: number
+  label?: string
+  morphShapes?: M3ShapeName[]
   color?: string
   className?: string
 }) {
-  const pct = Math.max(0, Math.min(100, (value / Math.max(1e-9, max)) * 100))
-  const resolvedColor = color ?? `var(--accent-${tone})`
+  const denom = max > 0 ? max : 100
+  const clamped = Math.max(0, Math.min(100, (value / denom) * 100))
+  const resolvedRingSize = ringSize ?? size
+  const resolvedStroke = ringStroke ?? strokeWidth
+  const radius = Math.max(4, (resolvedRingSize - resolvedStroke) / 2)
+  const circumference = 2 * Math.PI * radius
+  const dashOffset = circumference * (1 - clamped / 100)
 
-  if (variant === 'circular') {
-    const r = (size - strokeWidth) / 2
-    const circ = 2 * Math.PI * r
-    const dashOffset = circ * (1 - pct / 100)
+  if (variant === 'morph') {
+    const list = morphShapes && morphShapes.length >= 2 ? morphShapes : MORPH_MILESTONES
+    const scaled = (clamped / 100) * (list.length - 1)
+    const idx = Math.min(list.length - 2, Math.floor(scaled))
+    const from = list[idx] ?? 'circle'
+    const to = list[idx + 1] ?? 'flower'
+    const t = Math.max(0, Math.min(1, scaled - idx))
+
     return (
-      <span
+      <div
+        className={`vl-progress-morph-wrap t-${tone}${indeterminate ? ' indeterminate' : ''} ${className}`.trim()}
+        style={{ width: `${resolvedRingSize}px`, height: `${resolvedRingSize}px` }}
         role="progressbar"
-        aria-valuenow={indeterminate ? undefined : value}
+        aria-valuenow={indeterminate ? undefined : Math.round(clamped)}
         aria-valuemin={0}
-        aria-valuemax={max}
-        className={`vl-progress-ring${indeterminate ? ' is-indeterminate' : ''} ${className}`.trim()}
-        style={{ width: size, height: size }}
+        aria-valuemax={100}
       >
-        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        <VlShape
+          shape="soft-burst"
+          morphTo={indeterminate ? undefined : 'sunny'}
+          morphProgress={indeterminate ? 0 : clamped / 100}
+          tone={tone}
+          variant="soft"
+          size={resolvedRingSize}
+          className="vl-morph-halo"
+        />
+        {indeterminate ? (
+          <VlShape
+            autoMorph={morphShapes ?? MORPH_MILESTONES}
+            cycleInterval={780}
+            morphDuration={540}
+            tone={tone}
+            variant="solid"
+            size={Math.round(resolvedRingSize * 0.68)}
+            className="vl-morph-core"
+          >
+            {showLabel && <span className="vl-morph-label">···</span>}
+          </VlShape>
+        ) : (
+          <VlShape
+            shape={from}
+            morphTo={to}
+            morphProgress={t}
+            spinDeg={Math.round(clamped * 2.4)}
+            tone={tone}
+            variant="solid"
+            size={Math.round(resolvedRingSize * 0.68)}
+            className="vl-morph-core"
+          >
+            {showLabel && <span className="vl-morph-label">{Math.round(clamped)}%</span>}
+          </VlShape>
+        )}
+      </div>
+    )
+  }
+
+  if (variant === 'ring' || variant === 'circular') {
+    return (
+      <div
+        className={`vl-progress-ring-wrap t-${tone} ${className}`.trim()}
+        style={{ width: `${resolvedRingSize}px`, height: `${resolvedRingSize}px` }}
+        role="progressbar"
+        aria-valuenow={indeterminate ? undefined : Math.round(clamped)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <svg
+          width={resolvedRingSize}
+          height={resolvedRingSize}
+          viewBox={`0 0 ${resolvedRingSize} ${resolvedRingSize}`}
+        >
           <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={r}
+            className="vl-ring-bg"
+            cx={resolvedRingSize / 2}
+            cy={resolvedRingSize / 2}
+            r={radius}
+            strokeWidth={resolvedStroke}
             fill="none"
-            stroke="var(--bg-chip)"
-            strokeWidth={strokeWidth}
           />
           <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={r}
-            fill="none"
-            stroke={resolvedColor}
-            strokeWidth={strokeWidth}
+            className="vl-ring-fg"
+            cx={resolvedRingSize / 2}
+            cy={resolvedRingSize / 2}
+            r={radius}
+            strokeWidth={resolvedStroke}
+            strokeDasharray={circumference}
+            strokeDashoffset={indeterminate ? circumference * 0.72 : dashOffset}
             strokeLinecap="round"
-            strokeDasharray={circ}
-            strokeDashoffset={indeterminate ? circ * 0.72 : dashOffset}
-            transform={`rotate(-90 ${size / 2} ${size / 2})`}
-            style={{ transition: 'stroke-dashoffset 260ms var(--ease-decel)' }}
+            fill="none"
           />
         </svg>
         {showLabel && !indeterminate && (
-          <span className="vl-progress-ring-label">{Math.round(pct)}%</span>
+          <span className="vl-ring-label">{Math.round(clamped)}%</span>
         )}
-      </span>
+      </div>
     )
   }
 
   return (
-    <div className={`vl-progress-wrap ${className}`.trim()}>
+    <div
+      className={`vl-progress-linear-wrap t-${tone}${label ? ' has-header' : ''} ${className}`.trim()}
+      role="progressbar"
+      aria-valuenow={indeterminate ? undefined : Math.round(clamped)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
+      {label && (
+        <div className="vl-progress-header">
+          <span className="vl-progress-title">{label}</span>
+          {showLabel && !indeterminate && (
+            <span className="vl-progress-label">{Math.round(clamped)}%</span>
+          )}
+        </div>
+      )}
       <div
-        role="progressbar"
-        aria-valuenow={indeterminate ? undefined : value}
-        aria-valuemin={0}
-        aria-valuemax={max}
-        className="vl-progress-track"
+        className={`vl-progress-track ${shape === 'rect' ? 'shape-rect' : 'shape-pill'}`}
+        style={{ height: `${height}px` }}
       >
         <div
-          className={`vl-progress-fill${indeterminate ? ' is-indeterminate' : ''}`}
-          style={{ width: indeterminate ? '38%' : `${pct}%`, background: resolvedColor }}
+          className={`vl-progress-fill ${shape === 'rect' ? 'shape-rect' : 'shape-pill'}${indeterminate ? ' indeterminate' : ''}`}
+          style={indeterminate ? undefined : { width: `${clamped}%` }}
         />
       </div>
-      {showLabel && !indeterminate && (
-        <span className="vl-progress-label">{Math.round(pct)}%</span>
+      {!label && showLabel && !indeterminate && (
+        <span className="vl-progress-label">{Math.round(clamped)}%</span>
       )}
     </div>
   )
+}
+
+// ─── VlAlert & VlCalloutBanner ───────────────────────────────────────
+const ALERT_ICON_MAP: Record<string, IconName> = {
+  primary: 'sparkles',
+  secondary: 'compass',
+  info: 'info',
+  tip: 'check-circle',
+  success: 'check-circle',
+  warning: 'warning',
+  danger: 'alert-circle',
+  neutral: 'info',
 }
 
 export function VlAlert({
   tone = 'info',
   title,
   icon,
+  closable = false,
+  onClose,
   children,
   className = '',
 }: {
-  tone?: 'info' | 'success' | 'warning' | 'danger'
+  tone?: 'primary' | 'secondary' | 'info' | 'tip' | 'success' | 'warning' | 'danger' | 'neutral'
   title?: string
   icon?: IconName
+  closable?: boolean
+  onClose?: () => void
   children?: ReactNode
   className?: string
 }) {
-  const defaultIcon: IconName =
-    tone === 'success'
-      ? 'check-circle'
-      : tone === 'warning'
-        ? 'warning'
-        : tone === 'danger'
-          ? 'alert-circle'
-          : 'info'
+  const { messages } = useLocale()
+  const resolvedIcon = icon ?? ALERT_ICON_MAP[tone] ?? 'info'
+
   return (
-    <div role="alert" className={`vl-alert t-${tone} ${className}`.trim()}>
-      <VlIcon name={icon ?? defaultIcon} size={16} style={{ marginTop: 2 }} />
-      <div style={{ flex: 1 }}>
-        {title && <div style={{ fontWeight: 700, marginBottom: children ? 4 : 0 }}>{title}</div>}
-        {children}
+    <div className={`vl-alert shape-rect t-${tone} ${className}`.trim()} role="note">
+      <VlIcon name={resolvedIcon} size={16} className="vl-alert-icon" />
+      <div className="vl-alert-body">
+        {title && <div className="vl-alert-title">{title}</div>}
+        <div className="vl-alert-content">{children}</div>
       </div>
+      {closable && (
+        <button
+          type="button"
+          className="vl-alert-close shape-circle"
+          aria-label={messages.alert.closeLabel}
+          onClick={onClose}
+        >
+          <VlIcon name="close" size={11} />
+        </button>
+      )}
     </div>
   )
 }
 
 export function VlCalloutBanner({
-  tone = 'primary',
-  icon = 'info',
+  tone = 'info',
   title,
-  collapsible = false,
-  defaultExpanded = true,
-  footer,
+  icon,
   children,
   className = '',
 }: {
-  tone?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'info' | 'neutral'
-  icon?: IconName
+  tone?: 'primary' | 'secondary' | 'info' | 'tip' | 'success' | 'warning' | 'danger' | 'neutral'
   title?: string
-  collapsible?: boolean
-  defaultExpanded?: boolean
-  footer?: ReactNode
+  icon?: IconName
   children?: ReactNode
   className?: string
 }) {
-  const [expanded, setExpanded] = useState(defaultExpanded)
-  const accentMap: Record<string, string> = {
-    primary: 'var(--accent-primary)',
-    secondary: 'var(--accent-secondary)',
-    success: 'var(--accent-success)',
-    warning: 'var(--accent-warning)',
-    danger: 'var(--accent-danger)',
-    info: 'var(--accent-info)',
-    neutral: 'var(--divider-strong)',
-  }
   return (
-    <div
-      className={className}
-      style={{
-        border: '1px solid var(--divider-hairline)',
-        borderLeft: `3px solid ${accentMap[tone] ?? 'var(--accent-primary)'}`,
-        background: 'var(--bg-surface)',
-        padding: '12px 14px',
-      }}
-    >
-      <div
-        onClick={() => collapsible && setExpanded((v) => !v)}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-          cursor: collapsible ? 'pointer' : 'default',
-        }}
-      >
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 13.5 }}>
-          <VlIcon name={icon} size={16} style={{ color: accentMap[tone] }} />
-          <span>{title}</span>
-        </span>
-        {collapsible && <VlIcon name={expanded ? 'chevron-up' : 'chevron-down'} size={14} />}
-      </div>
-      {expanded && (
-        <>
-          {children && <div style={{ marginTop: 8 }}>{children}</div>}
-          {footer && <div style={{ marginTop: 10 }}>{footer}</div>}
-        </>
-      )}
-    </div>
+    <VlAlert tone={tone} title={title} icon={icon} className={className}>
+      {children}
+    </VlAlert>
   )
 }
 
+// ─── VlEmptyState (1:1 Vue Dual Concentric M3E Shapes) ───────────────
 export function VlEmptyState({
   title,
   description,
-  icon = 'inbox',
+  ctaLabel,
+  ctaIcon,
+  compact = false,
+  shape = 'clover-4',
+  morphShapes = ['clover-4', 'cookie-7', 'flower', 'puffy'],
+  icon,
+  tone = 'primary',
   action,
+  onAction,
   className = '',
 }: {
   title: string
   description?: string
+  ctaLabel?: string
+  ctaIcon?: IconName
+  compact?: boolean
+  shape?: M3ShapeName
+  morphShapes?: M3ShapeName[]
   icon?: IconName
+  tone?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'info' | 'neutral'
   action?: ReactNode
+  onAction?: () => void
   className?: string
 }) {
+  const innerTone =
+    tone === 'primary' ? 'secondary' : tone === 'secondary' ? 'primary' : tone
+
   return (
-    <div
-      className={className}
-      style={{
-        padding: '32px 20px',
-        textAlign: 'center',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: 10,
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--divider-hairline)',
-      }}
-    >
-      <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-        <VlShape shape="clover-4" size={48} fill="var(--accent-primary-soft)" />
-        <VlIcon name={icon} size={20} style={{ position: 'absolute', color: 'var(--accent-primary-text)' }} />
+    <div className={`vl-empty-state${compact ? ' compact' : ''} ${className}`.trim()}>
+      <div className="vl-empty-mark" aria-hidden="true">
+        <VlShape
+          shape={shape}
+          autoMorph={morphShapes}
+          cycleInterval={2400}
+          morphDuration={720}
+          hoverShape="sunny"
+          tone={tone}
+          variant="soft"
+          size={compact ? 56 : 68}
+          interactive
+          className="vl-empty-outer"
+        >
+          <VlShape
+            shape={morphShapes[1] ?? 'cookie-7'}
+            autoMorph={[...morphShapes].reverse()}
+            cycleInterval={2400}
+            morphDuration={720}
+            tone={innerTone}
+            variant="solid"
+            size={compact ? 26 : 30}
+          >
+            <VlIcon name={icon ?? 'sparkles'} size={compact ? 12 : 14} />
+          </VlShape>
+        </VlShape>
       </div>
-      <div style={{ fontSize: 15, fontWeight: 700 }}>{title}</div>
-      {description && (
-        <div style={{ fontSize: 13, color: 'var(--text-secondary)', maxWidth: 320 }}>{description}</div>
+
+      <div className="vl-empty-title">{title}</div>
+      {description && <div className="vl-empty-desc">{description}</div>}
+
+      {(ctaLabel || action) && (
+        <div className="vl-empty-action">
+          {action ?? (
+            <VlButton variant="primary" shape="pill" iconRight={ctaIcon} onClick={onAction}>
+              {ctaLabel}
+            </VlButton>
+          )}
+        </div>
       )}
-      {action}
     </div>
   )
 }
 
+// ─── VlSkeleton ──────────────────────────────────────────────────────
 export function VlSkeleton({
+  shape = 'pill',
+  m3Shape = 'cookie-6',
+  morphShapes,
   width = '100%',
-  height = 16,
-  circle = false,
+  height = '14px',
+  lines = 1,
   className = '',
 }: {
-  width?: number | string
-  height?: number | string
-  circle?: boolean
+  shape?: 'rect' | 'circle' | 'pill' | 'm3'
+  m3Shape?: M3ShapeName
+  morphShapes?: M3ShapeName[]
+  width?: string
+  height?: string
+  lines?: number
   className?: string
 }) {
-  return (
-    <div
-      aria-hidden="true"
-      className={`vl-skeleton ${className}`.trim()}
-      style={{ width, height, borderRadius: circle ? '50%' : 0 }}
-    />
-  )
-}
+  const shapeClass =
+    shape === 'circle' ? 'shape-circle' : shape === 'rect' ? 'shape-rect' : 'shape-pill'
 
-// ─── VlTable (Sortable Columns + Interactive Row Click) ──────────────
-export interface TableColumn<T extends Record<string, unknown> = Record<string, unknown>> {
-  key: keyof T & string
-  label: string
-  sortable?: boolean
-  align?: 'left' | 'right' | 'center'
-  render?: (value: T[keyof T], row: T) => ReactNode
-}
-
-export function VlTable<T extends Record<string, unknown>>({
-  columns,
-  rows,
-  rowKey,
-  onRowClick,
-  emptyText = 'No data',
-  className = '',
-}: {
-  columns: TableColumn<T>[]
-  rows: T[]
-  rowKey?: (row: T, index: number) => string | number
-  onRowClick?: (row: T) => void
-  emptyText?: string
-  className?: string
-}) {
-  const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(null)
-
-  const sortedRows = useMemo(() => {
-    if (!sort) return rows
-    const next = [...rows]
-    next.sort((a, b) => {
-      const av = a[sort.key]
-      const bv = b[sort.key]
-      const cmp =
-        typeof av === 'number' && typeof bv === 'number'
-          ? av - bv
-          : String(av ?? '').localeCompare(String(bv ?? ''))
-      return sort.dir === 'asc' ? cmp : -cmp
-    })
-    return next
-  }, [rows, sort])
-
-  const toggleSort = (key: string) => {
-    setSort((prev) => {
-      if (!prev || prev.key !== key) return { key, dir: 'asc' }
-      if (prev.dir === 'asc') return { key, dir: 'desc' }
-      return null
-    })
+  if (lines > 1) {
+    return (
+      <div className={`vl-skeleton-stack ${className}`.trim()}>
+        {Array.from({ length: lines }, (_, idx) => (
+          <span
+            key={idx}
+            className={`vl-skeleton ${shapeClass}`}
+            style={{ width: idx === lines - 1 ? '72%' : width, height }}
+          />
+        ))}
+      </div>
+    )
   }
 
+  if (shape === 'm3') {
+    return (
+      <VlShape
+        shape={m3Shape}
+        autoMorph={morphShapes ?? ['cookie-6', 'clover-4', 'sunny']}
+        cycleInterval={1600}
+        morphDuration={500}
+        tone="neutral"
+        variant="soft"
+        size={width}
+        className={`vl-skeleton-m3 ${className}`.trim()}
+      />
+    )
+  }
+
+  return <span className={`vl-skeleton ${shapeClass} ${className}`.trim()} style={{ width, height }} />
+}
+
+// ─── VlTable ─────────────────────────────────────────────────────────
+export interface TableColumn {
+  key: string
+  label: string
+  align?: 'left' | 'center' | 'right'
+  width?: string
+}
+
+export function VlTable({
+  columns,
+  rows,
+  compact = false,
+  striped = false,
+  hoverable = true,
+  renderCell,
+  className = '',
+}: {
+  columns: TableColumn[]
+  rows: Record<string, unknown>[]
+  compact?: boolean
+  striped?: boolean
+  hoverable?: boolean
+  renderCell?: (colKey: string, row: Record<string, unknown>, value: unknown, index: number) => ReactNode
+  className?: string
+}) {
   return (
-    <div style={{ width: '100%', overflowX: 'auto' }}>
-      <table className={`vl-table ${className}`.trim()}>
+    <div className={`vl-table-wrap shape-rect ${className}`.trim()}>
+      <table
+        className={`vl-table${compact ? ' compact' : ''}${striped ? ' striped' : ''}${hoverable ? ' hoverable' : ''}`}
+      >
         <thead>
           <tr>
             {columns.map((col) => (
-              <th
-                key={col.key}
-                style={{ textAlign: col.align ?? 'left', cursor: col.sortable ? 'pointer' : undefined }}
-                onClick={() => col.sortable && toggleSort(col.key)}
-              >
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                  <span>{col.label}</span>
-                  {col.sortable && sort?.key === col.key && (
-                    <VlIcon name={sort.dir === 'asc' ? 'chevron-up' : 'chevron-down'} size={12} />
-                  )}
-                </span>
+              <th key={col.key} style={{ textAlign: col.align ?? 'left', width: col.width }}>
+                {col.label}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {sortedRows.length === 0 ? (
-            <tr>
-              <td colSpan={columns.length} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 20 }}>
-                {emptyText}
-              </td>
-            </tr>
-          ) : (
-            sortedRows.map((row, idx) => (
-              <tr
-                key={rowKey ? rowKey(row, idx) : idx}
-                className={onRowClick ? 'is-clickable' : undefined}
-                onClick={() => onRowClick?.(row)}
-              >
-                {columns.map((col) => (
+          {rows.map((row, rIdx) => (
+            <tr key={rIdx}>
+              {columns.map((col) => {
+                const val = row[col.key]
+                return (
                   <td key={col.key} style={{ textAlign: col.align ?? 'left' }}>
-                    {col.render ? col.render(row[col.key], row) : String(row[col.key] ?? '')}
+                    {renderCell ? renderCell(col.key, row, val, rIdx) : String(val ?? '')}
                   </td>
-                ))}
-              </tr>
-            ))
-          )}
+                )
+              })}
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>
   )
 }
 
-// ─── Stat / Metric Tiles, Color Swatch, Row Removal ──────────────────
+// ─── VlStatTile, VlStripeMetricTile, VlMetricGrid ────────────────────
 export function VlStatTile({
+  title,
   label,
   value,
+  subtitle,
   hint,
+  badge,
+  tone = 'primary',
+  badgeTone = 'secondary',
+  m3Shape,
+  icon,
   className = '',
 }: {
-  label: string
+  title?: string
+  /** Alias for `title` */
+  label?: string
   value: string | number
+  subtitle?: string
+  /** Alias for `subtitle` */
   hint?: string
+  badge?: string
+  tone?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'info' | 'neutral'
+  badgeTone?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'info' | 'neutral'
+  m3Shape?: M3ShapeName
+  icon?: IconName
   className?: string
 }) {
+  const resolvedTitle = title ?? label ?? ''
+  const resolvedSub = subtitle ?? hint
+
   return (
-    <div className={`vl-card ${className}`.trim()}>
-      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{label}</div>
-      <div style={{ fontSize: 22, fontWeight: 800, marginTop: 4, fontVariantNumeric: 'tabular-nums' }}>
-        {value}
+    <div className={`vl-stat-tile shape-rect ${className}`.trim()}>
+      <span className={`vl-stat-accent shape-rect t-${tone}`} aria-hidden="true" />
+      <div className="vl-stat-head">
+        <div className="vl-stat-title-group">
+          {m3Shape && (
+            <VlShape shape={m3Shape} hoverShape="sunny" tone={tone} variant="soft" size={24}>
+              {icon && <VlIcon name={icon} size={11} />}
+            </VlShape>
+          )}
+          <span className="vl-stat-name">{resolvedTitle}</span>
+        </div>
+        {badge && (
+          <VlBadge tone={badgeTone} size="xs">
+            {badge}
+          </VlBadge>
+        )}
       </div>
-      {hint && <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 4 }}>{hint}</div>}
+      <div className="vl-stat-value">{value}</div>
+      {resolvedSub && <div className="vl-stat-sub">{resolvedSub}</div>}
     </div>
   )
 }
@@ -376,31 +520,26 @@ export function VlStatTile({
 export function VlStripeMetricTile({
   label,
   value,
-  subtitle,
+  unit,
   color = 'var(--accent-primary)',
   className = '',
 }: {
   label: string
   value: string | number
-  subtitle?: string
+  unit?: string
   color?: string
   className?: string
 }) {
   return (
     <div
-      className={className}
-      style={{
-        padding: '10px 12px',
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--divider-hairline)',
-        borderLeft: `3px solid ${color}`,
-      }}
+      className={`vl-stat-tile shape-rect ${className}`.trim()}
+      style={{ borderLeft: `4px solid ${color}` }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-        <span style={{ fontWeight: 700, fontSize: 13.5 }}>{label}</span>
-        <strong style={{ fontSize: 14, fontVariantNumeric: 'tabular-nums' }}>{value}</strong>
+      <span className="vl-stat-name">{label}</span>
+      <div className="vl-stat-value">
+        {value}
+        {unit && <span style={{ fontSize: 12, marginLeft: 4, color: 'var(--text-muted)' }}>{unit}</span>}
       </div>
-      {subtitle && <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>{subtitle}</div>}
     </div>
   )
 }
@@ -428,36 +567,119 @@ export function VlMetricGrid({
   )
 }
 
+// ─── VlColorSwatch (1:1 Vue Live Token Swatch Card) ──────────────────
 export function VlColorSwatch({
+  name,
+  token,
+  hex,
+  description,
+  onCopied,
   color,
   label,
   size = 22,
   onClick,
   className = '',
 }: {
-  color: string
+  name?: string
+  token?: string
+  hex?: string
+  description?: string
+  onCopied?: (payload: { token?: string; hex: string }) => void
+  /** Legacy inline chip fallback */
+  color?: string
   label?: string
   size?: number
   onClick?: () => void
   className?: string
 }) {
-  return (
-    <span
-      onClick={onClick}
-      className={className}
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: onClick ? 'pointer' : 'default' }}
-    >
+  const { resolvedTheme, accentScheme, surfaceMode } = useThemeMode()
+  const toast = useToast()
+  const { messages } = useLocale()
+  const swatchRef = useRef<HTMLSpanElement | null>(null)
+  const [computedHex, setComputedHex] = useState('')
+
+  const readColor = useCallback(() => {
+    if (hex) {
+      setComputedHex(normalizeHex(hex))
+      return
+    }
+    if (typeof window === 'undefined' || !swatchRef.current) return
+    const rgb = window.getComputedStyle(swatchRef.current).backgroundColor
+    const m = rgb.match(/\d+/g)
+    if (m && m.length >= 3) {
+      const r = Number(m[0]).toString(16).padStart(2, '0')
+      const g = Number(m[1]).toString(16).padStart(2, '0')
+      const b = Number(m[2]).toString(16).padStart(2, '0')
+      setComputedHex(`#${r}${g}${b}`.toUpperCase())
+    } else {
+      setComputedHex(rgb)
+    }
+  }, [hex])
+
+  useEffect(() => {
+    readColor()
+    const timer = setTimeout(readColor, 30)
+    return () => clearTimeout(timer)
+  }, [readColor, resolvedTheme, accentScheme, surfaceMode, token])
+
+  // Legacy inline chip mode when only `color` is passed without `name`/`token`
+  if (!name && !token && color) {
+    return (
       <span
+        onClick={onClick}
+        className={className}
         style={{
-          width: size,
-          height: size,
-          borderRadius: '50%',
-          background: color,
-          border: '1px solid var(--divider-strong)',
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 8,
+          cursor: onClick ? 'pointer' : 'default',
         }}
-      />
-      {label && <span style={{ fontSize: 12.5, fontFamily: 'var(--font-mono)' }}>{label}</span>}
-    </span>
+      >
+        <span
+          style={{
+            width: size,
+            height: size,
+            borderRadius: '50%',
+            background: color,
+            border: '1px solid var(--divider-strong)',
+          }}
+        />
+        {label && <span style={{ fontSize: 12.5, fontFamily: 'var(--font-mono)' }}>{label}</span>}
+      </span>
+    )
+  }
+
+  const resolvedHex = hex ? normalizeHex(hex) : computedHex
+  const blockStyle: CSSProperties = hex
+    ? { backgroundColor: normalizeHex(hex), color: pickInkForBackground(normalizeHex(hex)) }
+    : { backgroundColor: token ? `var(${token})` : (color ?? 'var(--bg-chip)') }
+
+  const copyToken = async () => {
+    onClick?.()
+    const val = token ? `var(${token})` : resolvedHex
+    try {
+      await navigator.clipboard?.writeText(val)
+      toast.success(messages.colorSwatch.copied(val, resolvedHex))
+    } catch {
+      toast.info(`${val} · ${resolvedHex}`)
+    }
+    onCopied?.({ token, hex: resolvedHex })
+  }
+
+  return (
+    <button
+      type="button"
+      className={`vl-swatch-card shape-rect ${className}`.trim()}
+      onClick={copyToken}
+    >
+      <span ref={swatchRef} className="vl-swatch-block shape-rect" style={blockStyle} />
+      <span className="vl-swatch-meta">
+        <strong className="vl-swatch-name">{name ?? label ?? token}</strong>
+        {token && <code className="vl-swatch-token">{token}</code>}
+        <span className="vl-swatch-hex">{resolvedHex || '—'}</span>
+        {description && <span className="vl-swatch-desc">{description}</span>}
+      </span>
+    </button>
   )
 }
 
@@ -474,17 +696,25 @@ export function VlAnimatedRowRemoval({
   return <div className={className}>{children}</div>
 }
 
-// ─── Timeline & Day Timeline Group ───────────────────────────────────
+// ─── VlTimeline & VlDayTimelineGroup (1:1 Vue Parity) ────────────────
 export interface TimelineItem {
-  id: string
+  id: string | number
   time: string
   title: string
   subtitle?: string
+  badge?: string
+  tone?: 'primary' | 'secondary' | 'neutral' | 'success' | 'warning' | 'danger' | 'info'
+  icon?: IconName
+  m3Shape?: M3ShapeName
+  group?: string
   color?: string
 }
 
 export interface TimelineGroup {
-  date: string
+  key?: string
+  label?: string
+  date?: string
+  count?: number | string
   items: TimelineItem[]
 }
 
@@ -519,12 +749,20 @@ export function VlDayTimelineGroup({
             borderLeft: `3px solid ${entry.color ?? 'var(--accent-primary)'}`,
           }}
         >
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--accent-info-text)' }}>
+          <span
+            style={{
+              fontFamily: 'var(--font-mono)',
+              fontSize: 12,
+              color: 'var(--accent-info-text)',
+            }}
+          >
             {entry.time}
           </span>
           <div>
             <div style={{ fontSize: 13.5, fontWeight: 600 }}>{entry.title}</div>
-            {entry.subtitle && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{entry.subtitle}</div>}
+            {entry.subtitle && (
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{entry.subtitle}</div>
+            )}
           </div>
         </div>
       ))}
@@ -532,326 +770,113 @@ export function VlDayTimelineGroup({
   )
 }
 
-export function VlTimeline({ groups, className = '' }: { groups: TimelineGroup[]; className?: string }) {
-  return (
-    <div className={className} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      {groups.map((g) => (
-        <VlDayTimelineGroup key={g.date} date={g.date} entries={g.items} />
-      ))}
-    </div>
-  )
-}
-
-// ─── VlLineChart (Interactive Crosshair, Confidence Bands, Scrubber) ─
-export interface ChartPoint {
-  x: number
-  y: number
-  yLow?: number
-  yHigh?: number
-}
-
-export interface ChartMarkerPoint {
-  x: number
-  y: number
-  label?: string
-  color?: string
-}
-
-export interface ChartSeriesInput {
-  id: string
-  label: string
-  color?: string
-  unit?: string
-  fill?: boolean
-  dashed?: boolean
-  points: ChartPoint[]
-}
-
-export interface ChartReferenceLine {
-  y: number
-  label?: string
-  color?: string
-}
-
-export function VlLineChart({
-  series,
-  markers = [],
-  referenceLines = [],
-  width = 560,
-  height = 220,
-  yUnit = '',
-  xFormatter,
-  yFormatter,
-  showScrubber = false,
-  showLegend = true,
+export function VlTimeline({
+  items = [],
+  groups = [],
+  activeId = null,
+  clickable = true,
+  tone = 'primary',
+  emptyText,
+  onSelect,
+  renderContent,
   className = '',
 }: {
-  series: ChartSeriesInput[]
-  markers?: ChartMarkerPoint[]
-  referenceLines?: ChartReferenceLine[]
-  width?: number
-  height?: number
-  yUnit?: string
-  xFormatter?: (x: number) => string
-  yFormatter?: (y: number) => string
-  showScrubber?: boolean
-  showLegend?: boolean
+  items?: TimelineItem[]
+  groups?: TimelineGroup[]
+  activeId?: string | number | null
+  clickable?: boolean
+  tone?: 'primary' | 'secondary'
+  emptyText?: string
+  onSelect?: (item: TimelineItem) => void
+  renderContent?: (item: TimelineItem) => ReactNode
   className?: string
 }) {
-  const [range, setRange] = useState<[number, number]>([0, 1])
-  const [hoverX, setHoverX] = useState<number | null>(null)
+  const { messages } = useLocale()
 
-  const pad = { l: 42, r: 16, t: 16, b: 26 }
-  const allPts = series.flatMap((s) => s.points)
-  const fullMinX = allPts.length ? Math.min(...allPts.map((p) => p.x)) : 0
-  const fullMaxX = allPts.length ? Math.max(...allPts.map((p) => p.x)) : 1
-  const spanX = Math.max(1e-9, fullMaxX - fullMinX)
-  const viewMinX = fullMinX + spanX * range[0]
-  const viewMaxX = fullMinX + spanX * range[1]
-
-  const maxY = Math.max(
-    1,
-    ...allPts.map((p) => Math.max(p.y, p.yHigh ?? p.y)),
-    ...referenceLines.map((r) => r.y),
-  )
-  const plotW = width - pad.l - pad.r
-  const plotH = height - pad.t - pad.b
-
-  const sx = (x: number) => pad.l + ((x - viewMinX) / Math.max(1e-9, viewMaxX - viewMinX)) * plotW
-  const sy = (y: number) => pad.t + plotH * (1 - Math.max(0, y) / maxY)
-
-  const interpolateY = (pts: ChartPoint[], targetX: number): number | null => {
-    if (pts.length === 0) return null
-    if (targetX <= pts[0]!.x) return pts[0]!.y
-    if (targetX >= pts[pts.length - 1]!.x) return pts[pts.length - 1]!.y
-    for (let i = 0; i < pts.length - 1; i++) {
-      const a = pts[i]!
-      const b = pts[i + 1]!
-      if (targetX >= a.x && targetX <= b.x) {
-        const t = (targetX - a.x) / Math.max(1e-9, b.x - a.x)
-        return a.y + (b.y - a.y) * t
-      }
+  const resolvedGroups = useMemo<Array<{ key: string; label: string; count?: number | string; items: TimelineItem[] }>>(() => {
+    if (groups.length > 0) {
+      return groups.map((g, idx) => ({
+        key: g.key ?? g.date ?? g.label ?? `g-${idx}`,
+        label: g.label ?? g.date ?? '',
+        count: g.count ?? g.items.length,
+        items: g.items,
+      }))
     }
-    return null
-  }
-
-  const fmtX = (x: number) => (xFormatter ? xFormatter(x) : x.toFixed(1))
-  const fmtY = (y: number) => (yFormatter ? yFormatter(y) : `${y.toFixed(1)}${yUnit ? ` ${yUnit}` : ''}`)
-
-  const hoverReadouts = useMemo(() => {
-    if (hoverX === null) return []
-    return series.map((s, si) => {
-      const y = interpolateY(s.points, hoverX)
-      return {
-        id: s.id,
-        label: s.label,
-        color: s.color ?? `var(--chart-series-${(si % 6) + 1})`,
-        y,
-        unit: s.unit ?? yUnit,
-      }
-    })
-  }, [hoverX, series, yUnit])
-
-  const yTicks = [0, 0.25, 0.5, 0.75, 1]
-  const xTicks = [0, 0.25, 0.5, 0.75, 1].map((t) => viewMinX + (viewMaxX - viewMinX) * t)
+    if (!items.length) return []
+    const map = new Map<string, TimelineItem[]>()
+    for (const item of items) {
+      const k = item.group || messages.timeline.allGroup
+      const list = map.get(k) ?? []
+      list.push(item)
+      map.set(k, list)
+    }
+    return Array.from(map.entries()).map(([label, grpItems]) => ({
+      key: label,
+      label,
+      count: grpItems.length,
+      items: grpItems,
+    }))
+  }, [groups, items, messages.timeline.allGroup])
 
   return (
-    <div className={`vl-linechart ${className}`.trim()}>
-      {(showLegend || hoverX !== null) && (
-        <div className="vl-linechart-telemetry">
-          {hoverX !== null ? (
-            <>
-              <span className="vl-linechart-xval">{fmtX(hoverX)}</span>
-              {hoverReadouts.map((r) => (
-                <span key={r.id} className="vl-linechart-item">
-                  <VlChartTooltipDot color={r.color} />
-                  <span>{r.label}</span>
-                  <strong>{r.y !== null ? `${r.y.toFixed(1)}${r.unit ? ` ${r.unit}` : ''}` : '—'}</strong>
-                </span>
-              ))}
-            </>
-          ) : (
-            series.map((s, si) => (
-              <span key={s.id} className="vl-linechart-item">
-                <VlChartTooltipDot color={s.color ?? `var(--chart-series-${(si % 6) + 1})`} />
-                <span>{s.label}</span>
-              </span>
-            ))
-          )}
-        </div>
-      )}
-
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="vl-linechart-svg"
-        onPointerMove={(e) => {
-          const rect = e.currentTarget.getBoundingClientRect()
-          if (rect.width <= 0) return
-          const svgX = ((e.clientX - rect.left) / rect.width) * width
-          const u = Math.max(0, Math.min(1, (svgX - pad.l) / Math.max(1, plotW)))
-          setHoverX(viewMinX + u * (viewMaxX - viewMinX))
-        }}
-        onPointerLeave={() => setHoverX(null)}
-      >
-        <defs>
-          <clipPath id="vl-chart-plot-clip">
-            <rect x={pad.l} y={pad.t - 4} width={plotW} height={plotH + 8} />
-          </clipPath>
-        </defs>
-
-        {yTicks.map((t) => {
-          const yPx = pad.t + plotH * (1 - t)
-          return (
-            <g key={t}>
-              <line x1={pad.l} x2={width - pad.r} y1={yPx} y2={yPx} stroke="var(--divider-hairline)" />
-              <text
-                x={pad.l - 6}
-                y={yPx + 3}
-                textAnchor="end"
-                fontSize={10}
-                fill="var(--text-muted)"
-                fontFamily="var(--font-mono)"
-              >
-                {Math.round(maxY * t)}
-              </text>
-            </g>
-          )
-        })}
-
-        {xTicks.map((xv, i) => (
-          <text
-            key={i}
-            x={sx(xv)}
-            y={height - 6}
-            textAnchor={i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}
-            fontSize={10}
-            fill="var(--text-muted)"
-            fontFamily="var(--font-mono)"
-          >
-            {fmtX(xv)}
-          </text>
-        ))}
-
-        <g clipPath="url(#vl-chart-plot-clip)">
-          {referenceLines.map((refLine, i) => (
-            <g key={i}>
-              <line
-                x1={pad.l}
-                x2={width - pad.r}
-                y1={sy(refLine.y)}
-                y2={sy(refLine.y)}
-                stroke={refLine.color ?? 'var(--accent-danger)'}
-                strokeDasharray="4 3"
-              />
-              {refLine.label && (
-                <text
-                  x={width - pad.r - 4}
-                  y={sy(refLine.y) - 4}
-                  textAnchor="end"
-                  fontSize={10}
-                  fontWeight={700}
-                  fill={refLine.color ?? 'var(--accent-danger)'}
-                >
-                  {refLine.label}
-                </text>
+    <div className={`vl-timeline t-${tone} ${className}`.trim()}>
+      {resolvedGroups.length === 0 ? (
+        <div className="vl-tl-empty">{emptyText ?? messages.timeline.emptyText}</div>
+      ) : (
+        resolvedGroups.map((grp) => (
+          <section key={grp.key} className="vl-tl-group">
+            <div className="vl-tl-head shape-rect">
+              <span className="vl-tl-accent shape-rect" />
+              <span className="vl-tl-date">{grp.label}</span>
+              {grp.count !== undefined && (
+                <span className="vl-tl-count shape-pill">{grp.count}</span>
               )}
-            </g>
-          ))}
+            </div>
 
-          {series.map((s, si) => {
-            if (s.points.length === 0) return null
-            const strokeColor = s.color ?? `var(--chart-series-${(si % 6) + 1})`
-            const lineD = s.points
-              .map((p, i) => `${i === 0 ? 'M' : 'L'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`)
-              .join(' ')
-
-            const hasBand = s.points.some((p) => p.yLow !== undefined && p.yHigh !== undefined)
-            const bandD = hasBand
-              ? [
-                  ...s.points.map(
-                    (p, i) => `${i === 0 ? 'M' : 'L'}${sx(p.x).toFixed(1)},${sy(p.yHigh ?? p.y).toFixed(1)}`,
-                  ),
-                  ...[...s.points]
-                    .reverse()
-                    .map((p) => `L${sx(p.x).toFixed(1)},${sy(p.yLow ?? p.y).toFixed(1)}`),
-                  'Z',
-                ].join(' ')
-              : null
-
-            const areaD = s.fill
-              ? `${lineD} L${sx(s.points[s.points.length - 1]!.x).toFixed(1)},${sy(0).toFixed(1)} L${sx(s.points[0]!.x).toFixed(1)},${sy(0).toFixed(1)} Z`
-              : null
-
-            return (
-              <g key={s.id}>
-                {bandD && <path d={bandD} fill={strokeColor} fillOpacity={0.14} />}
-                {areaD && <path d={areaD} fill={strokeColor} fillOpacity={0.12} />}
-                <path
-                  d={lineD}
-                  fill="none"
-                  stroke={strokeColor}
-                  strokeWidth={2}
-                  strokeDasharray={s.dashed ? '5 4' : undefined}
-                />
-              </g>
-            )
-          })}
-
-          {markers.map((m, i) => (
-            <g key={i}>
-              <line
-                x1={sx(m.x)}
-                x2={sx(m.x)}
-                y1={sy(m.y)}
-                y2={sy(0)}
-                stroke={m.color ?? 'var(--accent-secondary)'}
-                strokeDasharray="2 2"
-                strokeOpacity={0.6}
-              />
-              <circle
-                cx={sx(m.x)}
-                cy={sy(m.y)}
-                r={4.2}
-                fill={m.color ?? 'var(--accent-secondary)'}
-                stroke="var(--bg-editor)"
-                strokeWidth={1.5}
-              />
-            </g>
-          ))}
-
-          {hoverX !== null && (
-            <g>
-              <line
-                x1={sx(hoverX)}
-                x2={sx(hoverX)}
-                y1={pad.t}
-                y2={pad.t + plotH}
-                stroke="var(--divider-strong)"
-                strokeDasharray="3 2"
-              />
-              {hoverReadouts.map(
-                (r) =>
-                  r.y !== null && (
-                    <circle
-                      key={r.id}
-                      cx={sx(hoverX)}
-                      cy={sy(r.y)}
-                      r={4}
-                      fill={r.color}
-                      stroke="var(--bg-editor)"
-                      strokeWidth={1.5}
-                    />
-                  ),
-              )}
-            </g>
-          )}
-        </g>
-      </svg>
-
-      {showScrubber && (
-        <div style={{ marginTop: 6 }}>
-          <VlChartOverviewScrubber start={range[0]} end={range[1]} onChange={setRange} />
-        </div>
+            <div className="vl-tl-rows">
+              {grp.items.map((item) => {
+                const isActive = activeId !== null && String(activeId) === String(item.id)
+                const itemTone = item.tone ?? tone
+                return (
+                  <button
+                    key={String(item.id)}
+                    type="button"
+                    className={`vl-tl-row shape-rect it-${itemTone}${isActive ? ' active' : ''}${clickable ? ' clickable' : ''}`}
+                    disabled={!clickable}
+                    onClick={() => clickable && onSelect?.(item)}
+                  >
+                    {item.m3Shape ? (
+                      <VlShape
+                        shape={item.m3Shape}
+                        tone={itemTone}
+                        variant="solid"
+                        size={16}
+                        className="vl-tl-shape"
+                      />
+                    ) : (
+                      <span
+                        className="vl-tl-bar shape-rect"
+                        style={item.color ? { backgroundColor: item.color } : undefined}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="vl-tl-time">{item.time}</span>
+                    {item.icon && <VlIcon name={item.icon} size={13} className="vl-tl-icon" />}
+                    <span className="vl-tl-main">
+                      <strong className="vl-tl-title">{item.title}</strong>
+                      {item.subtitle && <small className="vl-tl-sub">{item.subtitle}</small>}
+                      {renderContent?.(item)}
+                    </span>
+                    {item.badge && <span className="vl-tl-badge shape-pill">{item.badge}</span>}
+                    {clickable && (
+                      <VlIcon name="chevron-right" size={12} className="vl-tl-arrow" />
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+        ))
       )}
     </div>
   )

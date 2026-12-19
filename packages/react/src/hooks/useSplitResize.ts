@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 
 export interface SplitResizeOptions {
-  initialWidth: number
+  initialWidth?: number
   minWidth?: number
   maxWidth?: number
+  defaultWidth?: number
   side?: 'left' | 'right'
   storageKey?: string
+  getWidth?: () => number
+  setWidth?: (width: number) => void
+  getMaxAllowed?: () => number
   onResize?: (width: number) => void
 }
 
@@ -13,8 +17,9 @@ export function useSplitResize(options: SplitResizeOptions) {
   const minW = options.minWidth ?? 180
   const maxW = options.maxWidth ?? 560
   const side = options.side ?? 'left'
+  const defaultW = options.defaultWidth ?? options.initialWidth ?? 288
 
-  const [width, setWidth] = useState<number>(() => {
+  const [width, setWidthState] = useState<number>(() => {
     if (options.storageKey && typeof localStorage !== 'undefined') {
       try {
         const raw = Number(localStorage.getItem(options.storageKey))
@@ -23,28 +28,49 @@ export function useSplitResize(options: SplitResizeOptions) {
         // ignore
       }
     }
-    return Math.min(maxW, Math.max(minW, options.initialWidth))
+    return Math.min(maxW, Math.max(minW, defaultW))
   })
 
   const [dragging, setDragging] = useState(false)
   const startXRef = useRef(0)
   const startWRef = useRef(width)
-  const onResizeRef = useRef(options.onResize)
-  onResizeRef.current = options.onResize
+  const lastCommittedRef = useRef(width)
+  const optRef = useRef(options)
+  optRef.current = options
+
+  const commitWidth = useCallback((next: number) => {
+    lastCommittedRef.current = next
+    setWidthState(next)
+    optRef.current.setWidth?.(next)
+    optRef.current.onResize?.(next)
+  }, [])
 
   useEffect(() => {
     if (!dragging) return
+    if (typeof document !== 'undefined') {
+      document.body.style.userSelect = 'none'
+      document.body.style.cursor = 'col-resize'
+    }
     const onMove = (e: PointerEvent) => {
-      const delta = side === 'left' ? e.clientX - startXRef.current : startXRef.current - e.clientX
-      const next = Math.min(maxW, Math.max(minW, Math.round(startWRef.current + delta)))
-      setWidth(next)
-      onResizeRef.current?.(next)
+      const o = optRef.current
+      const curMin = o.minWidth ?? 180
+      const curMax = o.getMaxAllowed ? Math.max(curMin, o.getMaxAllowed()) : (o.maxWidth ?? 560)
+      const delta =
+        (o.side ?? 'left') === 'left'
+          ? e.clientX - startXRef.current
+          : startXRef.current - e.clientX
+      const next = Math.min(curMax, Math.max(curMin, Math.round(startWRef.current + delta)))
+      commitWidth(next)
     }
     const onUp = () => {
       setDragging(false)
-      if (options.storageKey && typeof localStorage !== 'undefined') {
+      if (typeof document !== 'undefined') {
+        document.body.style.userSelect = ''
+        document.body.style.cursor = ''
+      }
+      if (optRef.current.storageKey && typeof localStorage !== 'undefined') {
         try {
-          localStorage.setItem(options.storageKey, String(startWRef.current))
+          localStorage.setItem(optRef.current.storageKey, String(lastCommittedRef.current))
         } catch {
           // ignore
         }
@@ -54,30 +80,43 @@ export function useSplitResize(options: SplitResizeOptions) {
     window.addEventListener('pointerup', onUp)
     window.addEventListener('pointercancel', onUp)
     return () => {
+      if (typeof document !== 'undefined') {
+        document.body.style.userSelect = ''
+        document.body.style.cursor = ''
+      }
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)
     }
-  }, [dragging, maxW, minW, options.storageKey, side])
+  }, [dragging, commitWidth])
 
-  useEffect(() => {
-    startWRef.current = width
-  }, [width])
-
-  const onHandlePointerDown = useCallback(
+  const startDrag = useCallback(
     (e: ReactPointerEvent<HTMLElement>) => {
+      if (e.button !== 0) return
       e.preventDefault()
       startXRef.current = e.clientX
-      startWRef.current = width
+      const currentW = optRef.current.getWidth ? optRef.current.getWidth() : width
+      startWRef.current = currentW
+      lastCommittedRef.current = currentW
       setDragging(true)
     },
     [width],
   )
 
+  const resetWidth = useCallback(() => {
+    const o = optRef.current
+    const target = o.defaultWidth ?? o.initialWidth ?? 288
+    commitWidth(target)
+  }, [commitWidth])
+
   return {
     width,
-    setWidth,
+    setWidth: commitWidth,
     dragging,
-    onHandlePointerDown,
+    isDragging: dragging,
+    startDrag,
+    onHandlePointerDown: startDrag,
+    resetWidth,
+    side,
   }
 }

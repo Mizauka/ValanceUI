@@ -1,234 +1,246 @@
+import './DataDisplayView.css'
 import { useMemo, useState } from 'react'
 import {
   VlAccordion,
   VlAvatar,
   VlBadge,
-  VlButton,
   VlCard,
+  VlDivider,
   VlKbd,
   VlLineChart,
-  VlMetricGrid,
-  VlQuadrantCanvas,
   VlStatTile,
-  VlStripeMetricTile,
   VlTable,
   VlTimeline,
   useToast,
   type ChartSeriesInput,
   type TableColumn,
-  type VlQuadrantPoint,
-  type VlQuadrantStroke,
+  type TimelineItem,
 } from '@mizauka/valance-ui-react'
 import { useDemoI18n } from '../i18n'
 
-interface CompoundRow extends Record<string, unknown> {
-  id: string
-  name: string
-  model: string
-  halfLife: string
-  status: string
-}
-
-export function DataDisplayView() {
+export default function DataDisplayView() {
   const { t } = useDemoI18n()
   const toast = useToast()
 
-  const [quadPoints, setQuadPoints] = useState<VlQuadrantPoint[]>([{ x: 0.35, y: 0.42 }])
-  const [quadStrokes, setQuadStrokes] = useState<VlQuadrantStroke[]>([])
+  const columns = useMemo<TableColumn[]>(
+    () => [
+      { key: 'name', label: t.data.columns.name },
+      { key: 'model', label: t.data.columns.model },
+      { key: 'halfLife', label: t.data.columns.halfLife, align: 'right' },
+      { key: 'status', label: t.data.columns.status, align: 'center' },
+    ],
+    [t],
+  )
+
+  const rows = useMemo(
+    () => [
+      {
+        name: 'Estradiol Valerate (IM)',
+        model: t.data.rows.evModel,
+        halfLife: '120.5 h',
+        status: t.data.rows.evStatus,
+        statusTone: 'secondary' as const,
+      },
+      {
+        name: 'Estradiol (Oral)',
+        model: t.data.rows.oralModel,
+        halfLife: '14.2 h',
+        status: t.data.rows.oralStatus,
+        statusTone: 'neutral' as const,
+      },
+      {
+        name: 'Cyproterone Acetate',
+        model: t.data.rows.cpaModel,
+        halfLife: '48.0 h',
+        status: t.data.rows.cpaStatus,
+        statusTone: 'secondary' as const,
+      },
+      {
+        name: 'Progesterone',
+        model: t.data.rows.p4Model,
+        halfLife: '16.5 h',
+        status: t.data.rows.p4Status,
+        statusTone: 'primary' as const,
+      },
+    ],
+    [t],
+  )
 
   const chartSeries = useMemo<ChartSeriesInput[]>(() => {
-    const e2Pts = Array.from({ length: 25 }).map((_, h) => {
-      const y = 38 + 48 * Math.exp(-Math.pow((h - 8) / 7, 2)) + 10 * Math.sin(h / 4)
-      return { x: h, y, yLow: Math.max(0, y - 9), yHigh: y + 9 }
-    })
-    const cpaPts = Array.from({ length: 25 }).map((_, h) => {
-      const y = 18 + 30 * Math.exp(-Math.pow((h - 14) / 8, 2))
-      return { x: h, y }
-    })
+    const e2Points = []
+    const cpaPoints = []
+    const baseLine = []
+    for (let h = 0; h <= 72; h += 2) {
+      const wave = Math.exp(-h / 26) * Math.sin(h / 7.5 + 0.4) * 55
+      const y1 = Math.max(25, 195 + wave + Math.sin(h / 5) * 28)
+      const y0 = Math.max(20, 175 + wave * 0.72)
+      e2Points.push({ x: h, y: y1, ciLow: y1 * 0.84, ciHigh: y1 * 1.18 })
+      baseLine.push({ x: h, y: y0 })
+      cpaPoints.push({ x: h, y: Math.max(8, 38 * Math.exp(-h / 42) + 12 + Math.cos(h / 9) * 6) })
+    }
     return [
-      { id: 'e2', label: t.data.chart.e2SeriesName, unit: 'pg/mL', fill: true, points: e2Pts },
-      { id: 'cpa', label: t.data.chart.cpaSeriesName, unit: 'ng/mL', points: cpaPts },
+      {
+        key: 'e2',
+        name: t.data.chart.e2SeriesName,
+        unit: 'pg/mL',
+        points: e2Points,
+        baselinePoints: baseLine,
+        markers: [
+          { x: 18, y: 238, label: t.data.chart.e2Point1 },
+          { x: 46, y: 176, label: t.data.chart.e2Point2 },
+        ],
+      },
+      {
+        key: 'cpa',
+        name: t.data.chart.cpaSeriesName,
+        unit: 'ng/mL',
+        points: cpaPoints,
+        areaFill: true,
+      },
     ]
-  }, [t.data.chart.cpaSeriesName, t.data.chart.e2SeriesName])
+  }, [t])
 
-  const columns: TableColumn<CompoundRow>[] = [
-    { key: 'name', label: t.data.columns.name, sortable: true },
-    { key: 'model', label: t.data.columns.model, sortable: true },
-    { key: 'halfLife', label: t.data.columns.halfLife, sortable: true },
-    {
-      key: 'status',
-      label: t.data.columns.status,
-      render: (val) => <VlBadge tone="primary" size="sm">{String(val)}</VlBadge>,
-    },
-  ]
-
-  const rows: CompoundRow[] = [
-    { id: 'ev', name: 'Estradiol Valerate', model: t.data.rows.evModel, halfLife: '3.5–5 d', status: t.data.rows.evStatus },
-    { id: 'oral', name: 'Oral Estradiol', model: t.data.rows.oralModel, halfLife: '13–17 h', status: t.data.rows.oralStatus },
-    { id: 'cpa', name: 'Cyproterone Acetate', model: t.data.rows.cpaModel, halfLife: '38–48 h', status: t.data.rows.cpaStatus },
-    { id: 'p4', name: 'Progesterone', model: t.data.rows.p4Model, halfLife: '16–18 h', status: t.data.rows.p4Status },
-  ]
+  const [selectedTimelineId, setSelectedTimelineId] = useState<string | number>('d-1')
+  const timelineItems = useMemo<TimelineItem[]>(
+    () => [
+      {
+        id: 'd-1',
+        group: t.data.timeline.item1Group,
+        time: '08:30',
+        title: t.data.timeline.item1Title,
+        subtitle: t.data.timeline.item1Sub,
+        badge: t.data.timeline.item1Badge,
+        tone: 'primary',
+        icon: 'pill',
+      },
+      {
+        id: 'd-2',
+        group: t.data.timeline.item2Group,
+        time: '14:15',
+        title: t.data.timeline.item2Title,
+        subtitle: t.data.timeline.item2Sub,
+        badge: t.data.timeline.item2Badge,
+        tone: 'secondary',
+        icon: 'flask',
+      },
+      {
+        id: 'd-3',
+        group: t.data.timeline.item3Group,
+        time: '21:00',
+        title: t.data.timeline.item3Title,
+        subtitle: t.data.timeline.item3Sub,
+        badge: t.data.timeline.item3Badge,
+        tone: 'success',
+        icon: 'check',
+      },
+    ],
+    [t],
+  )
 
   return (
-    <div className="demo-view">
-      <VlMetricGrid columns={2}>
+    <div className="v-data">
+      <div className="stat-grid">
         <VlStatTile
-          label={t.data.stats.e2Title}
-          value="82.1 pg/mL"
-          hint={`${t.data.stats.e2Subtitle} · ${t.data.stats.e2Badge}`}
+          title={t.data.stats.e2Title}
+          value="214.8 pg/mL"
+          subtitle={t.data.stats.e2Subtitle}
+          badge={t.data.stats.e2Badge}
+          tone="primary"
+          m3Shape="clover-4"
+          icon="curve"
         />
         <VlStatTile
-          label={t.data.stats.cpaTitle}
-          value="46.4 ng/mL"
-          hint={`${t.data.stats.cpaSubtitle} · ${t.data.stats.cpaBadge}`}
+          title={t.data.stats.cpaTitle}
+          value="18.4 ng/mL"
+          subtitle={t.data.stats.cpaSubtitle}
+          badge={t.data.stats.cpaBadge}
+          tone="secondary"
+          m3Shape="cookie-7"
+          icon="flask"
         />
-      </VlMetricGrid>
+      </div>
 
-      <VlCard className="demo-col" style={{ gap: 10 }}>
-        <div className="demo-section-title" style={{ marginBottom: 0 }}>
-          <span>{t.data.chart.cardTitle}</span>
-          <VlBadge tone="secondary">{t.data.chart.cardSubtitle}</VlBadge>
-        </div>
+      {/* Generalized Cross-Repo SVG Time-Series Line Chart */}
+      <VlCard
+        title={t.data.chart.cardTitle}
+        subtitle={t.data.chart.cardSubtitle}
+        accentSide="left"
+        accentTone="primary"
+      >
         <VlLineChart
+          title={t.data.chart.chartTitle}
           series={chartSeries}
-          showScrubber
-          xFormatter={(x) => `${String(Math.round(x)).padStart(2, '0')}:00`}
-          referenceLines={[{ y: 85, label: t.data.chart.nowLineLabel }]}
-          markers={[
-            { x: 8, y: 88, label: t.data.chart.e2Point1 },
-            { x: 14, y: 48, label: t.data.chart.e2Point2 },
-          ]}
+          referenceLines={[{ x: 36, label: t.data.chart.nowLineLabel }]}
         />
-        <div className="demo-grid-2">
-          <VlStripeMetricTile
-            label={t.data.chart.e2SeriesName}
-            value="86.2 pg/mL"
-            subtitle="Peak 08:00 · 68% CI band"
-            color="var(--chart-series-1)"
-          />
-          <VlStripeMetricTile
-            label={t.data.chart.cpaSeriesName}
-            value="48.0 ng/mL"
-            subtitle="Peak 14:00 · Steady state"
-            color="var(--chart-series-2)"
-          />
-        </div>
       </VlCard>
 
-      <div className="demo-grid-2">
-        <VlCard className="demo-col" style={{ gap: 10 }}>
-          <div className="demo-section-title" style={{ marginBottom: 0 }}>
-            <span>Affect Circumplex (VlQuadrantCanvas)</span>
-            <VlButton
-              size="xs"
-              variant="ghost"
-              onClick={() => {
-                setQuadPoints([])
-                setQuadStrokes([])
-              }}
-            >
-              Clear
-            </VlButton>
-          </div>
-          <VlQuadrantCanvas
-            points={quadPoints}
-            strokes={quadStrokes}
-            height={230}
-            hint="Tap or draw freehand stroke"
-            labels={{
-              topLeft: 'Anxious / Tense',
-              topRight: 'Excited / Joyful',
-              bottomLeft: 'Low / Fatigued',
-              bottomRight: 'Calm / Relaxed',
-            }}
-            onPointAdded={(pt) => setQuadPoints((prev) => [...prev, pt])}
-            onStrokeAdded={(st) => setQuadStrokes((prev) => [...prev, st])}
+      <div className="two-col">
+        <VlCard title={t.data.tableCardTitle} accentSide="left" accentTone="primary">
+          <VlTable
+            columns={columns}
+            rows={rows}
+            striped
+            renderCell={(colKey, row, value) =>
+              colKey === 'status' ? (
+                <VlBadge
+                  tone={(row.statusTone as 'primary' | 'secondary' | 'neutral') ?? 'neutral'}
+                  size="xs"
+                >
+                  {String(value ?? '')}
+                </VlBadge>
+              ) : (
+                String(value ?? '')
+              )
+            }
           />
         </VlCard>
 
-        <VlCard className="demo-col" style={{ gap: 10 }}>
-          <div className="demo-section-title" style={{ marginBottom: 0 }}>
-            <span>{t.data.timeline.cardTitle}</span>
-            <VlBadge tone="primary">{t.data.timeline.cardSubtitle}</VlBadge>
-          </div>
+        <VlCard
+          title={t.data.timeline.cardTitle}
+          subtitle={t.data.timeline.cardSubtitle}
+          accentSide="left"
+          accentTone="secondary"
+        >
           <VlTimeline
-            groups={[
-              {
-                date: t.data.timeline.item1Group,
-                items: [
-                  {
-                    id: '1',
-                    time: '09:00',
-                    title: t.data.timeline.item1Title,
-                    subtitle: `${t.data.timeline.item1Sub} · ${t.data.timeline.item1Badge}`,
-                    color: 'var(--accent-primary)',
-                  },
-                  {
-                    id: '2',
-                    time: '14:30',
-                    title: t.data.timeline.item2Title,
-                    subtitle: `${t.data.timeline.item2Sub} · ${t.data.timeline.item2Badge}`,
-                    color: 'var(--accent-secondary)',
-                  },
-                ],
-              },
-              {
-                date: t.data.timeline.item3Group,
-                items: [
-                  {
-                    id: '3',
-                    time: '21:00',
-                    title: t.data.timeline.item3Title,
-                    subtitle: `${t.data.timeline.item3Sub} · ${t.data.timeline.item3Badge}`,
-                    color: 'var(--accent-info)',
-                  },
-                ],
-              },
-            ]}
+            items={timelineItems}
+            activeId={selectedTimelineId}
+            onSelect={(it) => {
+              setSelectedTimelineId(it.id)
+              toast.info(t.data.timeline.selectToast(it.title))
+            }}
           />
         </VlCard>
       </div>
 
-      <VlCard>
-        <div className="demo-section-title">{t.data.tableCardTitle}</div>
-        <VlTable
-          columns={columns}
-          rows={rows}
-          rowKey={(r) => r.id}
-          onRowClick={(r) => toast.info(`${r.name} · ${r.halfLife}`)}
-        />
-      </VlCard>
-
-      <div className="demo-grid-2">
-        <VlCard>
-          <div className="demo-section-title">{t.data.accordionCardTitle}</div>
-          <VlAccordion title={t.data.acc1Title} defaultOpen>
-            <p className="demo-muted" style={{ margin: 0 }}>{t.data.acc1Body}</p>
-          </VlAccordion>
-          <VlAccordion title={t.data.acc2Title}>
-            <p className="demo-muted" style={{ margin: 0 }}>{t.data.acc2Body}</p>
-          </VlAccordion>
+      <div className="two-col">
+        <VlCard title={t.data.accordionCardTitle} accentSide="left" accentTone="secondary">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <VlAccordion defaultOpen title={t.data.acc1Title} count={3} icon="book" bordered>
+              <div className="acc-inner">{t.data.acc1Body}</div>
+            </VlAccordion>
+            <VlAccordion title={t.data.acc2Title} count={5} icon="flask" bordered>
+              <div className="acc-inner">{t.data.acc2Body}</div>
+            </VlAccordion>
+          </div>
         </VlCard>
 
-        <VlCard className="demo-col" style={{ gap: 12 }}>
-          <div className="demo-section-title" style={{ marginBottom: 0 }}>
-            {t.data.avatarCardTitle}
+        <VlCard title={t.data.avatarCardTitle} surface="surface">
+          <div className="avatar-row">
+            <VlAvatar name="Mizauka" size="sm" status="online" />
+            <VlAvatar name="Cats On Plains" size="md" tone="secondary" status="busy" />
+            <VlAvatar name="VU" size="lg" m3Shape="clover-4" tone="primary" />
+            <VlAvatar name="M3" size="lg" m3Shape="cookie-6" tone="secondary" />
+            <VlAvatar name="EX" size="lg" m3Shape="sunny" tone="primary" />
+            <VlAvatar name="LV" size="lg" m3Shape="heart" tone="secondary" status="online" />
           </div>
-          <div className="demo-row">
-            <VlAvatar name="MZ" size={38} />
-            <VlAvatar name="VL" size={38} tone="secondary" />
-            <VlAvatar name="UI" size={38} shape="rect" tone="neutral" />
-          </div>
-          <div className="demo-muted">{t.data.kbdDivider}</div>
-          <div className="demo-row" style={{ gap: 14 }}>
-            <span className="demo-row" style={{ gap: 4 }}>
-              <VlKbd>Ctrl</VlKbd>+<VlKbd>K</VlKbd>
-              <span className="demo-muted">{t.data.kbdCommandLabel}</span>
-            </span>
-            <span className="demo-row" style={{ gap: 4 }}>
-              <VlKbd>Ctrl</VlKbd>+<VlKbd>B</VlKbd>
-              <span className="demo-muted">{t.data.kbdSidebarLabel}</span>
-            </span>
+
+          <VlDivider label={t.data.kbdDivider} spacing="md" />
+
+          <div className="kbd-row">
+            <span>{t.data.kbdCommandLabel}</span>
+            <VlKbd keys="Ctrl + K" />
+            <span>{t.data.kbdSidebarLabel}</span>
+            <VlKbd keys="Ctrl + B" />
           </div>
         </VlCard>
       </div>

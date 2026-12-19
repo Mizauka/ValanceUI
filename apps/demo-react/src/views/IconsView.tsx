@@ -1,80 +1,135 @@
+import './IconsView.css'
 import { useMemo, useState } from 'react'
 import {
-  ICON_REGISTRY,
+  ICON_CATEGORIES,
   VlBadge,
   VlCard,
   VlIcon,
   VlInput,
   VlSlider,
+  VlTag,
+  getLocalizedIconGroupLabel,
   useToast,
-  type IconName,
 } from '@mizauka/valance-ui-react'
 import { useDemoI18n } from '../i18n'
 
-const ALL_ICON_NAMES = Object.keys(ICON_REGISTRY) as IconName[]
-
-export function IconsView() {
+export default function IconsView() {
   const { t } = useDemoI18n()
   const toast = useToast()
   const [query, setQuery] = useState('')
-  const [size, setSize] = useState(20)
+  const [activeCategory, setActiveCategory] = useState<string>('all')
+  const [iconSize, setIconSize] = useState(20)
 
-  const filtered = useMemo(() => {
+  const filteredCategories = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return ALL_ICON_NAMES
-    return ALL_ICON_NAMES.filter((name) => name.toLowerCase().includes(q))
-  }, [query])
+    return ICON_CATEGORIES.filter((c) => activeCategory === 'all' || c.id === activeCategory)
+      .map((c) => ({
+        ...c,
+        icons: c.icons.filter((name) => !q || name.toLowerCase().includes(q)),
+      }))
+      .filter((c) => c.icons.length > 0)
+  }, [query, activeCategory])
 
-  const copyIcon = (name: IconName) => {
-    const snippet = `<VlIcon name="${name}" size={${size}} />`
-    navigator.clipboard?.writeText(snippet).catch(() => {})
-    toast.info(t.icons.copiedToast(snippet))
+  const totalVisible = useMemo(
+    () => filteredCategories.reduce((acc, c) => acc + c.icons.length, 0),
+    [filteredCategories],
+  )
+
+  const copyIcon = async (name: string) => {
+    const snippet = `<VlIcon name="${name}" size={${iconSize}} />`
+    try {
+      await navigator.clipboard?.writeText(snippet)
+      toast.success(t.icons.copiedToast(snippet))
+    } catch {
+      toast.info(snippet)
+    }
   }
 
   return (
-    <div className="demo-view">
-      <VlCard>
-        <div className="demo-section-title">
-          <span>{t.icons.cardTitle}</span>
-          <VlBadge tone="secondary">{t.icons.countBadge(filtered.length)}</VlBadge>
+    <div className="v-icons">
+      <VlCard
+        title={t.icons.cardTitle}
+        subtitle={t.icons.cardSubtitle}
+        accentSide="left"
+        accentTone="secondary"
+      >
+        <div className="icon-controls">
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <VlInput
+              value={query}
+              onChange={setQuery}
+              shape="pill"
+              prefixIcon="search"
+              clearable
+              placeholder={t.icons.searchPlaceholder}
+            />
+          </div>
+          <div style={{ width: 200 }}>
+            <VlSlider
+              value={iconSize}
+              onChange={setIconSize}
+              min={12}
+              max={36}
+              step={2}
+              label={t.icons.sizeLabel}
+              unit="px"
+            />
+          </div>
+          <VlBadge tone="primary" size="md">
+            {t.icons.countBadge(totalVisible)}
+          </VlBadge>
         </div>
-        <p className="demo-muted" style={{ marginTop: 0 }}>{t.icons.cardSubtitle}</p>
 
-        <div className="demo-grid-2" style={{ marginBottom: 14, alignItems: 'end' }}>
-          <VlInput
-            value={query}
-            onChange={setQuery}
-            shape="pill"
-            prefixIcon="search"
-            clearable
-            placeholder={t.icons.searchPlaceholder}
-          />
-          <VlSlider
-            label={t.icons.sizeLabel}
-            value={size}
-            min={14}
-            max={36}
-            unit="px"
-            showValue
-            onChange={setSize}
-          />
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))', gap: 8 }}>
-          {filtered.map((name) => (
-            <button
-              key={name}
-              type="button"
-              className="icon-tile"
-              title={t.icons.copyTitle(name)}
-              onClick={() => copyIcon(name)}
+        <div className="cat-chips">
+          <VlTag
+            clickable
+            active={activeCategory === 'all'}
+            tone="primary"
+            onClick={() => setActiveCategory('all')}
+          >
+            {t.icons.allCategories}
+          </VlTag>
+          {ICON_CATEGORIES.map((cat) => (
+            <VlTag
+              key={cat.id}
+              clickable
+              active={activeCategory === cat.id}
+              tone="secondary"
+              onClick={() => setActiveCategory(cat.id)}
             >
-              <VlIcon name={name} size={size} />
-              <span>{name}</span>
-            </button>
+              {getLocalizedIconGroupLabel(cat.id)}
+            </VlTag>
           ))}
         </div>
       </VlCard>
+
+      {filteredCategories.map((cat) => (
+        <section key={cat.id} className="icon-section">
+          <div className="cat-head">
+            <strong>{getLocalizedIconGroupLabel(cat.id)}</strong>
+            <VlBadge tone="neutral" size="xs">
+              {cat.icons.length}
+            </VlBadge>
+          </div>
+
+          <div className="icon-grid">
+            {cat.icons.map((name) => (
+              <button
+                key={name}
+                type="button"
+                className="icon-tile shape-rect"
+                title={t.icons.copyTitle(name)}
+                onClick={() => copyIcon(name)}
+              >
+                <span className="icon-box">
+                  <VlIcon name={name} size={iconSize} />
+                </span>
+                <span className="icon-name">{name}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   )
 }

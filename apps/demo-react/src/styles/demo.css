@@ -1,14 +1,7 @@
-/* Valance UI React Demo Workbench Layout & View Helpers */
-
-html, body, #root {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background: var(--bg-base);
-  color: var(--text-primary);
-}
+/* ==========================================================================
+   Valance UI React Demo — 1:1 Shell Styles (mirrors apps/demo/src/App.vue)
+   View-specific CSS lives in per-view stylesheets imported by each view.
+   ========================================================================== */
 
 .demo-shell {
   width: 100vw;
@@ -20,77 +13,19 @@ html, body, #root {
   background-color: var(--bg-base);
 }
 
-.demo-body {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.demo-sidebar-pane {
-  width: 268px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--bg-sidebar);
-  border-right: 1px solid var(--divider-hairline);
-}
-
-.demo-inspector-pane {
-  width: 288px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--bg-sidebar);
-  border-left: 1px solid var(--divider-hairline);
-}
-
-.demo-center {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg-base);
-}
-
-.demo-breadcrumb-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 16px;
-  border-bottom: 1px solid var(--divider-hairline);
-  background: var(--bg-surface);
-}
-
-.center-pad {
-  max-width: 1060px;
-  margin: 0 auto;
-  padding: 20px 24px 68px 24px;
-}
-
-.center-pad.mobile {
-  padding: 14px 14px calc(150px + var(--vl-safe-bottom, env(safe-area-inset-bottom, 0px))) 14px;
-}
-
-.drawer-shell {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  height: 100%;
-}
-
 .drawer-body {
   flex: 1;
   min-width: 0;
   height: 100%;
+  overflow: hidden;
+}
+
+.demo-panel-anim {
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  min-height: 0;
 }
 
 .mobile-stage {
@@ -100,99 +35,28 @@ html, body, #root {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--bg-base);
 }
 
-/* ─── Shared View Layout Utilities ───────────────────────────────── */
-.demo-view {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+.mobile-slide-stage {
+  position: relative;
+  width: 100%;
+  min-height: 100%;
+  overflow: hidden;
 }
 
-.demo-hero {
-  padding: 22px;
-  background: var(--bg-surface);
-  border: 1px solid var(--divider-hairline);
-  border-left: 3px solid var(--accent-primary);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.center-scroll {
+  flex: 1;
+  min-height: 0;
 }
 
-.demo-hero h1, .demo-hero h2 {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+.center-pad {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 20px 24px 64px 24px;
 }
 
-.demo-hero p {
-  margin: 0;
-  font-size: 13.5px;
-  color: var(--text-secondary);
-  line-height: 1.65;
-}
-
-.demo-grid-2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.demo-grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.demo-grid-4 {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-}
-
-@media (max-width: 820px) {
-  .demo-grid-3, .demo-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-@media (max-width: 600px) {
-  .demo-grid-2, .demo-grid-3, .demo-grid-4 { grid-template-columns: 1fr; }
-}
-
-.demo-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.demo-col {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.demo-section-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0 0 10px 0;
-}
-
-.demo-muted {
-  font-size: 12.5px;
-  color: var(--text-muted);
-  line-height: 1.55;
-}
-
-.demo-mono {
-  font-family: var(--font-mono);
-  font-size: 12px;
+.center-pad.mobile {
+  padding: 14px 14px calc(144px + var(--vl-safe-bottom, env(safe-area-inset-bottom, 0px))) 14px;
 }
 
 .search-list {
@@ -204,107 +68,111 @@ html, body, #root {
 
 .search-row {
   padding: 9px 10px;
-  border: none;
-  border-left: 3px solid transparent;
-  background-color: var(--bg-elevated);
   text-align: left;
+  background-color: var(--bg-elevated);
+  border-left: 3px solid transparent;
   display: flex;
   flex-direction: column;
   gap: 3px;
-  cursor: pointer;
 }
 
-.search-row:hover { background-color: var(--bg-hover); }
+.search-row:hover {
+  background-color: var(--bg-hover);
+}
+
 .search-row.active {
   background-color: var(--accent-primary-soft);
   border-left-color: var(--accent-primary);
 }
-.search-row strong { font-size: 13px; color: var(--text-primary); }
-.search-row small { font-size: 11.5px; color: var(--text-muted); }
 
-.setting-stack { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
-.set-lbl { font-size: 12px; font-weight: 700; color: var(--text-primary); }
+.search-row strong {
+  font-size: var(--ui-font-md);
+  color: var(--text-primary);
+}
 
-.insp-stack { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+.search-row small {
+  font-size: var(--ui-font-xs);
+  color: var(--text-muted);
+}
+
+.setting-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.set-lbl {
+  font-size: var(--ui-font-sm);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.insp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .insp-kv {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: var(--ui-font-sm);
   color: var(--text-secondary);
   padding: 3px 0;
 }
+
 .insp-kv code {
   font-family: var(--font-mono);
   color: var(--accent-primary-text);
   font-weight: 700;
 }
+
 .insp-desc {
   margin: 6px 0 0 0;
-  font-size: 11.5px;
+  font-size: var(--ui-font-xs);
   color: var(--text-muted);
   line-height: 1.55;
 }
 
-.shape-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 14px 10px;
-  border: 1px solid var(--divider-hairline);
-  background: var(--bg-surface);
-  cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
-}
-.shape-card:hover { background: var(--bg-hover); }
-.shape-card.is-active { border-color: var(--accent-primary); background: var(--accent-primary-soft); }
-
-.icon-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 12px 6px;
-  border: 1px solid var(--divider-hairline);
-  background: var(--bg-surface);
-  color: var(--text-primary);
-  cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
-}
-.icon-tile:hover { background: var(--bg-hover); border-color: var(--accent-primary); }
-.icon-tile span {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
+.st-muted {
   color: var(--text-muted);
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.swatch-box {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--divider-hairline);
-  background: var(--bg-surface);
-  overflow: hidden;
-  cursor: pointer;
-  text-align: left;
-  padding: 0;
+/* Smooth vertical enter animation matching Vue vl-slide-fade-v-next/prev */
+@keyframes demoEnterVNext {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
-.swatch-fill { height: 48px; width: 100%; border-bottom: 1px solid var(--divider-hairline); }
-.swatch-meta { padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
-.swatch-meta strong { font-size: 12px; color: var(--text-primary); }
-.swatch-meta code { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
 
-.gesture-sandbox {
-  position: relative;
-  height: 360px;
-  border: 1px solid var(--divider-strong);
-  background: var(--bg-base);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
+@keyframes demoEnterVPrev {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.demo-enter-v-next {
+  animation: demoEnterVNext 0.22s var(--ease-decel, cubic-bezier(0.2, 0.6, 0.3, 1)) both;
+}
+
+.demo-enter-v-prev {
+  animation: demoEnterVPrev 0.22s var(--ease-decel, cubic-bezier(0.2, 0.6, 0.3, 1)) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-enter-v-next,
+  .demo-enter-v-prev {
+    animation: none;
+  }
 }

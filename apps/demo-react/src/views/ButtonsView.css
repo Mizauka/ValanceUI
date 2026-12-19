@@ -1,0 +1,49 @@
+.v-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.v-buttons .btn-matrix {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.v-buttons .btn-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.v-buttons .row-tag {
+  font-size: var(--ui-font-xs);
+  font-weight: 800;
+  color: var(--text-muted);
+  min-width: 96px;
+}
+
+.v-buttons .two-col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.v-buttons .steppers-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.v-buttons .seg-demos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.v-buttons .seg-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

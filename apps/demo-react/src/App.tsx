@@ -2,55 +2,54 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   VlActivityBar,
   VlBadge,
-  VlBottomDock,
   VlBreadcrumb,
   VlButton,
   VlCard,
-  VlCollapsibleMobileBar,
   VlCommandPalette,
   VlDockSheet,
   VlIconButton,
   VlInput,
-  VlKbd,
   VlPalettePicker,
-  VlPanelHeader,
+  VlPanel,
   VlPushDrawer,
   VlScrollArea,
   VlSegmentedControl,
   VlSideNav,
+  VlSnapPager,
+  VlSplitPane,
   VlStatusBar,
   VlTabBar,
   VlTitleBar,
-  VlTitleToggleButton,
   VlToast,
-  VlTransitionSwitcher,
-  useLocale,
+  getLocalizedPaletteName,
   useThemeMode,
   useViewportTier,
   type AccentScheme,
-  type ActivityBarGroup,
+  type ActivityBarItem,
   type BottomDockItem,
   type CommandPaletteItem,
   type DockSheetDetent,
   type LocalePreference,
   type SegmentOption,
+  type SideNavItem,
   type TabBarItem,
   type ThemePreference,
 } from '@mizauka/valance-ui-react'
 import { useDemoI18n } from './i18n'
-import { OverviewView } from './views/OverviewView'
-import { ColorsView } from './views/ColorsView'
-import { ShapesView } from './views/ShapesView'
-import { TypographyMotionView } from './views/TypographyMotionView'
-import { IconsView } from './views/IconsView'
-import { ButtonsView } from './views/ButtonsView'
-import { FormsView } from './views/FormsView'
-import { NavigationView } from './views/NavigationView'
-import { LayoutGesturesView } from './views/LayoutGesturesView'
-import { OverlaysFeedbackView } from './views/OverlaysFeedbackView'
-import { DataDisplayView } from './views/DataDisplayView'
+import OverviewView from './views/OverviewView'
+import ColorsView from './views/ColorsView'
+import ShapesView from './views/ShapesView'
+import TypographyMotionView from './views/TypographyMotionView'
+import IconsView from './views/IconsView'
+import ButtonsView from './views/ButtonsView'
+import FormsView from './views/FormsView'
+import NavigationView from './views/NavigationView'
+import LayoutGesturesView from './views/LayoutGesturesView'
+import OverlaysFeedbackView from './views/OverlaysFeedbackView'
+import DataDisplayView from './views/DataDisplayView'
 
 type ActivitySection = 'catalog' | 'search' | 'settings'
+const ACTIVITY_ORDER: ActivitySection[] = ['catalog', 'search', 'settings']
 
 export default function App() {
   const {
@@ -63,36 +62,91 @@ export default function App() {
     localizedSections,
     getLocalizedNavGroups,
   } = useDemoI18n()
-  const { getLocalizedPaletteName } = useLocale()
+
+  const localeSegOpts = useMemo<SegmentOption<LocalePreference>[]>(
+    () => localeOptions.map((opt) => ({ value: opt.value, label: opt.label })),
+    [localeOptions],
+  )
+
+  const activeLocaleDisplayLabel = useMemo(
+    () => localeOptions.find((opt) => opt.value === localePreference)?.label ?? locale,
+    [localeOptions, localePreference, locale],
+  )
+
   const {
     themePreference,
     resolvedTheme,
     accentScheme,
     activePalette,
+    activeLightBgHex,
+    activeDarkBgHex,
     setThemePreference,
     setAccentScheme,
     toggleTheme,
     toggleAccent,
   } = useThemeMode()
-  const { isPhone, isDual } = useViewportTier({ phoneMaxWidth: 720, dualMaxWidth: 1080 })
 
-  const [activeSectionId, setActiveSectionId] = useState('overview')
-  const [openIds, setOpenIds] = useState<string[]>(['overview'])
+  const { isPhone, isDual } = useViewportTier({
+    phoneMaxWidth: 720,
+    dualMaxWidth: 1080,
+  })
+
   const [activitySection, setActivitySection] = useState<ActivitySection>('catalog')
+  const [activityDir, setActivityDir] = useState<'next' | 'prev'>('next')
   const [leftVisible, setLeftVisible] = useState(true)
   const [rightVisible, setRightVisible] = useState(true)
+  const [leftWidth, setLeftWidth] = useState(278)
+  const [rightWidth, setRightWidth] = useState(276)
   const [dualSide, setDualSide] = useState<'left' | 'right' | 'none'>('left')
+  const [dualSideRatio, setDualSideRatio] = useState(0.36)
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
   const [mobileDockDetent, setMobileDockDetent] = useState<DockSheetDetent>('docked')
+  const [mobileDockDir, setMobileDockDir] = useState<'left' | 'right'>('left')
+  const [desktopViewDir, setDesktopViewDir] = useState<'next' | 'prev'>('next')
+
+  const [openIds, setOpenIds] = useState<string[]>(['overview', 'gestures', 'buttons'])
+  const [activeSectionId, setActiveSectionId] = useState('overview')
   const [searchQuery, setSearchQuery] = useState('')
-  const [cmdOpen, setCmdOpen] = useState(false)
+  const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false)
 
   const leftShown = isDual ? dualSide === 'left' : leftVisible
   const rightShown = isDual ? dualSide === 'right' : rightVisible
 
+  const mobileSlideDirection: 'next' | 'prev' = mobileDockDir === 'left' ? 'next' : 'prev'
+  const sidebarAnimClass = activityDir === 'next' ? 'demo-enter-v-next' : 'demo-enter-v-prev'
+  const desktopViewAnimClass = desktopViewDir === 'next' ? 'demo-enter-v-next' : 'demo-enter-v-prev'
+
+  const mobileDockItems = useMemo<BottomDockItem[]>(
+    () => [
+      { id: 'overview', label: t.app.mobileDock.overview, icon: 'compass' },
+      { id: 'gestures', label: t.app.mobileDock.gestures, icon: 'gesture' },
+      { id: 'buttons', label: t.app.mobileDock.buttons, icon: 'plus' },
+    ],
+    [t],
+  )
+
+  const activeMobileDockId = useMemo(
+    () => (mobileDockItems.some((item) => item.id === activeSectionId) ? activeSectionId : 'overview'),
+    [mobileDockItems, activeSectionId],
+  )
+
+  const commandItems = useMemo<CommandPaletteItem[]>(
+    () =>
+      localizedSections.map((s) => ({
+        id: s.id,
+        label: s.title,
+        subtitle: s.subtitle,
+        excerpt: s.summary,
+        group: s.group,
+        icon: s.icon,
+        badge: s.badge,
+      })),
+    [localizedSections],
+  )
+
   const activeSection = useMemo(
     () => localizedSections.find((s) => s.id === activeSectionId) ?? localizedSections[0]!,
-    [activeSectionId, localizedSections],
+    [localizedSections, activeSectionId],
   )
 
   const openTabs = useMemo<TabBarItem[]>(
@@ -107,9 +161,8 @@ export default function App() {
           icon: s.icon,
           tone: s.tone,
           pinned: s.id === 'overview',
-          closable: s.id !== 'overview',
         })),
-    [localizedSections, openIds],
+    [openIds, localizedSections],
   )
 
   const navGroups = useMemo(
@@ -126,24 +179,65 @@ export default function App() {
         s.summary.toLowerCase().includes(q) ||
         s.subtitle.toLowerCase().includes(q),
     )
-  }, [localizedSections, searchQuery])
+  }, [searchQuery, localizedSections])
 
-  const commandItems = useMemo<CommandPaletteItem[]>(
-    () =>
-      localizedSections.map((s) => ({
-        id: s.id,
-        label: s.title,
-        subtitle: s.summary,
-        category: s.group,
-        badge: s.subtitle,
-        icon: s.icon,
-        keywords: [s.id, s.subtitle, s.group],
-      })),
-    [localizedSections],
+  const topActivityItems = useMemo<ActivityBarItem[]>(
+    () => [
+      { id: 'catalog', icon: 'files', label: t.app.activity.catalog },
+      { id: 'search', icon: 'search', label: t.app.activity.search },
+    ],
+    [t],
+  )
+
+  const bottomActivityItems = useMemo<ActivityBarItem[]>(
+    () => [
+      ...(!isPhone
+        ? [
+            {
+              id: 'inspector',
+              icon: 'sliders' as const,
+              label: t.app.activity.inspector,
+              tone: 'secondary' as const,
+              active: rightShown,
+            },
+          ]
+        : []),
+      { id: 'settings', icon: 'settings', label: t.app.activity.settings },
+    ],
+    [isPhone, rightShown, t],
+  )
+
+  const themeOpts = useMemo<SegmentOption<ThemePreference>[]>(
+    () => [
+      { value: 'system', label: t.app.themeOptions.system },
+      { value: 'light', label: t.app.themeOptions.light },
+      { value: 'dark', label: t.app.themeOptions.dark },
+    ],
+    [t],
+  )
+
+  const accentOpts = useMemo<SegmentOption<AccentScheme>[]>(
+    () => [
+      { value: 'default', label: t.app.accentOptions.default },
+      { value: 'swapped', label: t.app.accentOptions.swapped },
+    ],
+    [t],
   )
 
   const openSection = useCallback(
     (id: string) => {
+      const fromSecIdx = localizedSections.findIndex((s) => s.id === activeSectionId)
+      const toSecIdx = localizedSections.findIndex((s) => s.id === id)
+      if (fromSecIdx !== -1 && toSecIdx !== -1 && fromSecIdx !== toSecIdx) {
+        setDesktopViewDir(toSecIdx > fromSecIdx ? 'next' : 'prev')
+      }
+      const fromDockIdx = mobileDockItems.findIndex((d) => d.id === activeSectionId)
+      const toDockIdx = mobileDockItems.findIndex((d) => d.id === id)
+      if (fromDockIdx !== -1 && toDockIdx !== -1 && fromDockIdx !== toDockIdx) {
+        setMobileDockDir(toDockIdx > fromDockIdx ? 'left' : 'right')
+      } else if (fromSecIdx !== -1 && toSecIdx !== -1 && fromSecIdx !== toSecIdx) {
+        setMobileDockDir(toSecIdx > fromSecIdx ? 'left' : 'right')
+      }
       setOpenIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
       setActiveSectionId(id)
       if (isPhone) {
@@ -151,7 +245,7 @@ export default function App() {
         setMobileDockDetent('docked')
       }
     },
-    [isPhone],
+    [localizedSections, activeSectionId, mobileDockItems, isPhone],
   )
 
   const closeTab = useCallback(
@@ -170,6 +264,17 @@ export default function App() {
     [activeSectionId],
   )
 
+  const closeOtherTabs = useCallback(() => {
+    setOpenIds(activeSectionId === 'overview' ? ['overview'] : ['overview', activeSectionId])
+  }, [activeSectionId])
+
+  const onSelectNav = useCallback(
+    (_id: string, item: SideNavItem) => {
+      openSection(item.id)
+    },
+    [openSection],
+  )
+
   const toggleLeftPanel = useCallback(() => {
     if (isPhone) {
       setMobileDrawerOpen((v) => !v)
@@ -180,7 +285,7 @@ export default function App() {
       return
     }
     setLeftVisible((v) => !v)
-  }, [isDual, isPhone])
+  }, [isPhone, isDual])
 
   const toggleRightPanel = useCallback(() => {
     if (isDual) {
@@ -191,20 +296,26 @@ export default function App() {
   }, [isDual])
 
   const onActivitySelect = useCallback(
-    (id: string) => {
-      if (id === 'inspector') {
+    (item: ActivityBarItem) => {
+      if (item.id === 'inspector') {
         toggleRightPanel()
         return
       }
-      const next = id as ActivitySection
+      const next = item.id as ActivitySection
+      const fromIdx = ACTIVITY_ORDER.indexOf(activitySection)
+      const toIdx = ACTIVITY_ORDER.indexOf(next)
+      if (fromIdx !== -1 && toIdx !== -1 && fromIdx !== toIdx) {
+        setActivityDir(toIdx > fromIdx ? 'next' : 'prev')
+      }
       if (isPhone) {
         setActivitySection(next)
         setMobileDrawerOpen(true)
         return
       }
       if (isDual) {
-        if (activitySection === next && dualSide === 'left') setDualSide('none')
-        else {
+        if (activitySection === next && dualSide === 'left') {
+          setDualSide('none')
+        } else {
           setActivitySection(next)
           setDualSide('left')
         }
@@ -221,543 +332,457 @@ export default function App() {
   )
 
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        setCmdOpen((v) => !v)
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+    const onKeydown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
         e.preventDefault()
         if (e.shiftKey) toggleRightPanel()
         else toggleLeftPanel()
       }
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    window.addEventListener('keydown', onKeydown)
+    return () => window.removeEventListener('keydown', onKeydown)
   }, [toggleLeftPanel, toggleRightPanel])
 
-  const activityGroups = useMemo<ActivityBarGroup[]>(
-    () => [
-      {
-        id: 'top',
-        align: 'top',
-        items: [
-          { id: 'catalog', icon: 'files', label: t.app.activity.catalog },
-          { id: 'search', icon: 'search', label: t.app.activity.search },
-        ],
-      },
-      {
-        id: 'bottom',
-        align: 'bottom',
-        items: [
-          ...(!isPhone
-            ? [{ id: 'inspector', icon: 'sliders' as const, label: t.app.activity.inspector }]
-            : []),
-          { id: 'settings', icon: 'settings', label: t.app.activity.settings },
-        ],
-      },
-    ],
-    [isPhone, t.app.activity],
+  const renderView = useCallback(
+    (pageId: string) => {
+      switch (pageId) {
+        case 'overview':
+          return <OverviewView onNavigate={openSection} />
+        case 'colors':
+          return <ColorsView />
+        case 'shapes':
+          return <ShapesView />
+        case 'motion':
+          return <TypographyMotionView />
+        case 'icons':
+          return <IconsView />
+        case 'buttons':
+          return <ButtonsView />
+        case 'forms':
+          return <FormsView />
+        case 'navigation':
+          return <NavigationView />
+        case 'gestures':
+          return <LayoutGesturesView />
+        case 'overlays':
+          return <OverlaysFeedbackView />
+        default:
+          return <DataDisplayView />
+      }
+    },
+    [openSection],
   )
 
-  const mobileDockItems = useMemo<BottomDockItem[]>(
-    () => [
-      { id: 'overview', label: t.app.mobileDock.overview, icon: 'compass' },
-      { id: 'gestures', label: t.app.mobileDock.gestures, icon: 'gesture' },
-      { id: 'buttons', label: t.app.mobileDock.buttons, icon: 'plus' },
-    ],
-    [t.app.mobileDock],
-  )
+  const renderSettingsStack = () => (
+    <div className="setting-stack">
+      <div className="set-lbl">{t.app.panels.languageSectionTitle}</div>
+      <VlSegmentedControl
+        value={localePreference}
+        options={localeSegOpts}
+        variant="morph-grid"
+        columns={2}
+        onChange={(v) => setLocale(v)}
+      />
 
-  const themeOpts: SegmentOption<ThemePreference>[] = [
-    { value: 'system', label: t.app.themeOptions.system },
-    { value: 'light', label: t.app.themeOptions.light },
-    { value: 'dark', label: t.app.themeOptions.dark },
-  ]
+      <div className="set-lbl" style={{ marginTop: 8 }}>
+        {t.app.panels.appearanceModeTitle}
+      </div>
+      <VlSegmentedControl
+        value={themePreference}
+        options={themeOpts}
+        variant="morph-grid"
+        columns={3}
+        onChange={(v, e) => setThemePreference(v, e?.nativeEvent)}
+      />
 
-  const accentOpts: SegmentOption<AccentScheme>[] = [
-    { value: 'default', label: t.app.accentOptions.default },
-    { value: 'swapped', label: t.app.accentOptions.swapped },
-  ]
+      <div className="set-lbl" style={{ marginTop: 8 }}>
+        {t.app.panels.accentSwapTitle}
+      </div>
+      <VlSegmentedControl
+        value={accentScheme}
+        options={accentOpts}
+        variant="morph-grid"
+        columns={2}
+        onChange={(v, e) => setAccentScheme(v, e?.nativeEvent)}
+      />
 
-  const localeSegOpts: SegmentOption<LocalePreference>[] = localeOptions.map((o) => ({
-    value: o.value,
-    label: o.label,
-  }))
-
-  const activeBgHex =
-    resolvedTheme === 'light'
-      ? activePalette.light.surfaces.base
-      : activePalette.dark.surfaces.base
-
-  const renderActiveView = () => {
-    switch (activeSectionId) {
-      case 'overview':
-        return <OverviewView onNavigate={openSection} />
-      case 'colors':
-        return <ColorsView />
-      case 'shapes':
-        return <ShapesView />
-      case 'motion':
-        return <TypographyMotionView />
-      case 'icons':
-        return <IconsView />
-      case 'buttons':
-        return <ButtonsView />
-      case 'forms':
-        return <FormsView />
-      case 'navigation':
-        return <NavigationView />
-      case 'gestures':
-        return <LayoutGesturesView />
-      case 'overlays':
-        return <OverlaysFeedbackView />
-      case 'data':
-      default:
-        return <DataDisplayView />
-    }
-  }
-
-  const sidebarContent = (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      {activitySection === 'catalog' && (
-        <>
-          <VlPanelHeader
-            title={isPhone ? t.app.panels.mobileCatalogTitle : t.app.panels.leftCatalogTitle}
-            trailing={
-              <div className="demo-row" style={{ gap: 6 }}>
-                <VlBadge tone="primary" size="sm">
-                  {t.app.panels.leftCatalogBadge}
-                </VlBadge>
-                {isPhone && (
-                  <VlIconButton
-                    icon="close"
-                    size="sm"
-                    variant="neutral"
-                    onClick={() => setMobileDrawerOpen(false)}
-                  />
-                )}
-              </div>
-            }
-          />
-          <VlScrollArea>
-            <VlSideNav groups={navGroups} activeId={activeSectionId} onSelect={openSection} />
-          </VlScrollArea>
-        </>
-      )}
-
-      {activitySection === 'search' && (
-        <>
-          <VlPanelHeader
-            title={isPhone ? t.app.panels.mobileSearchTitle : t.app.panels.leftSearchTitle}
-            trailing={
-              isPhone ? (
-                <VlIconButton
-                  icon="close"
-                  size="sm"
-                  variant="neutral"
-                  onClick={() => setMobileDrawerOpen(false)}
-                />
-              ) : undefined
-            }
-          />
-          <div style={{ padding: 10 }}>
-            <VlInput
-              value={searchQuery}
-              onChange={setSearchQuery}
-              shape="pill"
-              prefixIcon="search"
-              clearable
-              placeholder={
-                isPhone
-                  ? t.app.panels.mobileSearchPlaceholder
-                  : t.app.panels.leftSearchPlaceholder
-              }
-            />
-          </div>
-          <VlScrollArea style={{ padding: '0 10px 12px' }}>
-            <div className="search-list">
-              {filteredSearch.map((sec) => (
-                <button
-                  key={sec.id}
-                  type="button"
-                  className={`search-row${sec.id === activeSectionId ? ' active' : ''}`}
-                  onClick={() => openSection(sec.id)}
-                >
-                  <strong>{sec.title}</strong>
-                  <small>{sec.summary}</small>
-                </button>
-              ))}
-            </div>
-          </VlScrollArea>
-        </>
-      )}
-
-      {activitySection === 'settings' && (
-        <>
-          <VlPanelHeader
-            title={isPhone ? t.app.panels.mobileSettingsTitle : t.app.panels.leftSettingsTitle}
-            trailing={
-              isPhone ? (
-                <VlIconButton
-                  icon="close"
-                  size="sm"
-                  variant="neutral"
-                  onClick={() => setMobileDrawerOpen(false)}
-                />
-              ) : undefined
-            }
-          />
-          <VlScrollArea>
-            <div className="setting-stack">
-              <span className="set-lbl">{t.app.panels.appearanceModeTitle}</span>
-              <VlSegmentedControl
-                value={themePreference}
-                options={themeOpts}
-                size="sm"
-                fullWidth
-                onChange={(v, ev) => setThemePreference(v, ev?.nativeEvent)}
-              />
-
-              <span className="set-lbl" style={{ marginTop: 6 }}>
-                {t.app.panels.accentSwapTitle}
-              </span>
-              <VlSegmentedControl
-                value={accentScheme}
-                options={accentOpts}
-                size="sm"
-                fullWidth
-                onChange={(v, ev) => setAccentScheme(v, ev?.nativeEvent)}
-              />
-
-              <span className="set-lbl" style={{ marginTop: 6 }}>
-                {t.app.panels.languageSectionTitle}
-              </span>
-              <VlSegmentedControl
-                variant="morph-grid"
-                columns={2}
-                size="sm"
-                value={localePreference}
-                options={localeSegOpts}
-                onChange={(v) => setLocale(v)}
-              />
-
-              <span className="set-lbl" style={{ marginTop: 6 }}>
-                {t.app.panels.paletteSectionTitle}
-              </span>
-              <VlPalettePicker compact />
-            </div>
-          </VlScrollArea>
-        </>
-      )}
+      <div className="set-lbl" style={{ marginTop: 8 }}>
+        {t.app.panels.paletteSectionTitle}
+      </div>
+      <VlPalettePicker compact />
     </div>
   )
 
-  if (isPhone) {
-    return (
-      <div className="demo-shell">
+  const renderSearchPanelContent = (placeholder: string) => (
+    <>
+      <VlInput
+        value={searchQuery}
+        onChange={setSearchQuery}
+        shape="pill"
+        prefixIcon="search"
+        clearable
+        placeholder={placeholder}
+      />
+      <div className="search-list">
+        {filteredSearch.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`search-row shape-rect${item.id === activeSectionId ? ' active' : ''}`}
+            onClick={() => openSection(item.id)}
+          >
+            <strong>{item.title}</strong>
+            <small>{item.summary}</small>
+          </button>
+        ))}
+      </div>
+    </>
+  )
+
+  return (
+    <>
+      {isPhone ? (
+        /* MOBILE WORKBENCH DEMO SHELL */
         <VlPushDrawer
           open={mobileDrawerOpen}
           onOpenChange={setMobileDrawerOpen}
-          fullScreen
           drawer={
-            <div className="drawer-shell">
+            <>
               <VlActivityBar
-                activeId={activitySection}
-                groups={activityGroups}
+                items={topActivityItems}
+                bottomItems={bottomActivityItems}
+                value={activitySection}
+                mobile
                 onSelect={onActivitySelect}
               />
-              <div className="drawer-body">{sidebarContent}</div>
-            </div>
+              <div className="drawer-body">
+                <div key={`mobile-${activitySection}`} className={`demo-panel-anim ${sidebarAnimClass}`}>
+                  {activitySection === 'catalog' ? (
+                    <VlPanel title={t.app.panels.mobileCatalogTitle} badge="DEMO" padded>
+                      <VlSideNav groups={navGroups} activeId={activeSectionId} onSelect={onSelectNav} />
+                    </VlPanel>
+                  ) : activitySection === 'search' ? (
+                    <VlPanel title={t.app.panels.mobileSearchTitle} badge="SEARCH" padded>
+                      {renderSearchPanelContent(t.app.panels.mobileSearchPlaceholder)}
+                    </VlPanel>
+                  ) : (
+                    <VlPanel title={t.app.panels.mobileSettingsTitle} badge="THEME" padded>
+                      {renderSettingsStack()}
+                    </VlPanel>
+                  )}
+                </div>
+              </div>
+            </>
           }
         >
-          <div className="mobile-stage">
-            <VlCollapsibleMobileBar
-              title={activeSection.title}
-              leading={
+          <VlTitleBar
+            mode="mobile"
+            brandName="VALENCE UI"
+            centerText={activeSection.title}
+            centerActive
+            leftActive={mobileDrawerOpen}
+            rightActive={mobileDockDetent !== 'docked'}
+            rightTitle={t.app.actions.expandQuickSettings}
+            onToggleLeft={toggleLeftPanel}
+            onToggleRight={() =>
+              setMobileDockDetent((d) => (d === 'docked' ? 'half' : 'docked'))
+            }
+            right={
+              <>
                 <VlIconButton
-                  icon="menu"
-                  variant="neutral"
-                  onClick={() => setMobileDrawerOpen(true)}
-                  aria-label="Open menu"
+                  icon="globe"
+                  morphOnHover
+                  title={`${t.app.actions.cycleLocale} (${locale})`}
+                  onClick={() => cycleLocale(false)}
                 />
-              }
-              trailing={
-                <>
-                  <VlIconButton
-                    icon="search"
-                    variant="ghost"
-                    onClick={() => setCmdOpen(true)}
-                    aria-label="Search"
-                  />
-                  <VlIconButton
-                    icon={resolvedTheme === 'dark' ? 'sun' : 'moon'}
-                    variant="neutral"
-                    onClick={(e) => toggleTheme(e.nativeEvent)}
-                    aria-label={t.app.actions.toggleTheme}
-                  />
-                </>
-              }
-            />
-            <VlScrollArea>
-              <div className="center-pad mobile">
-                <VlTransitionSwitcher activeKey={activeSectionId} variant="fade">
-                  {renderActiveView()}
-                </VlTransitionSwitcher>
-              </div>
-            </VlScrollArea>
+                <VlIconButton
+                  icon={resolvedTheme === 'dark' ? 'sun' : 'moon'}
+                  morphOnHover
+                  title={t.app.actions.toggleTheme}
+                  onClick={(e) => toggleTheme(e.nativeEvent)}
+                />
+              </>
+            }
+          />
+
+          <div className="mobile-stage">
+            <VlSnapPager
+              className="center-scroll"
+              value={activeSectionId}
+              pages={['overview', 'gestures', 'buttons']}
+              direction={mobileSlideDirection}
+              transition="fade"
+              ariaLabel={t.app.panels.mobilePagerAria}
+            >
+              {({ pageId }) => (
+                <VlScrollArea className="center-scroll">
+                  <div className="center-pad mobile">{renderView(pageId)}</div>
+                </VlScrollArea>
+              )}
+            </VlSnapPager>
 
             <VlDockSheet
               detent={mobileDockDetent}
               onDetentChange={setMobileDockDetent}
-              header={
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <strong style={{ fontSize: 13 }}>{t.app.actions.expandQuickSettings}</strong>
-                  <VlBadge tone="primary" size="sm">
-                    {locale}
-                  </VlBadge>
-                </div>
-              }
-              dock={
-                <VlBottomDock
-                  items={mobileDockItems}
-                  activeId={activeSectionId}
-                  onSelect={openSection}
-                />
-              }
+              navItems={mobileDockItems}
+              activeNav={activeMobileDockId}
+              onActiveNavChange={openSection}
+              title={activeSection.title}
+              badge={getLocalizedPaletteName(activePalette.id, activePalette.name)}
+              icon="compass"
             >
-              <div className="setting-stack" style={{ padding: 0 }}>
+              <div className="setting-stack" style={{ padding: 12 }}>
                 <VlSegmentedControl
-                  value={themePreference}
-                  options={themeOpts}
-                  size="sm"
-                  fullWidth
-                  onChange={(v, ev) => setThemePreference(v, ev?.nativeEvent)}
+                  value={localePreference}
+                  options={localeSegOpts}
+                  variant="morph-grid"
+                  columns={2}
+                  onChange={(v) => setLocale(v)}
                 />
-                <VlPalettePicker compact showPride={false} />
+                <VlPalettePicker compact />
               </div>
             </VlDockSheet>
           </div>
         </VlPushDrawer>
-
-        <VlCommandPalette
-          open={cmdOpen}
-          onClose={() => setCmdOpen(false)}
-          items={commandItems}
-          onSelect={(item) => openSection(item.id)}
-        />
-        <VlToast />
-      </div>
-    )
-  }
-
-  return (
-    <div className="demo-shell">
-      <VlTitleBar
-        title="VALANCE UI"
-        leading={
-          <span
-            style={{
-              width: 10,
-              height: 10,
-              borderRadius: '50%',
-              background: 'var(--accent-primary)',
-              flexShrink: 0,
-            }}
-          />
-        }
-        center={
-          <div className="demo-row" style={{ gap: 8 }}>
-            <VlBadge tone="primary" size="sm">
-              React
-            </VlBadge>
-            <button
-              type="button"
-              className="vl-btn v-outline s-xs sh-pill"
-              onClick={() => setCmdOpen(true)}
-            >
-              <span>{t.app.panels.leftSearchPlaceholder}</span>
-              <VlKbd>Ctrl K</VlKbd>
-            </button>
-          </div>
-        }
-        trailing={
-          <>
-            <VlButton
-              size="xs"
-              variant="ghost"
-              icon="globe"
-              title={t.app.actions.cycleLocale}
-              onClick={() => cycleLocale()}
-            >
-              {locale}
-            </VlButton>
-            <VlIconButton
-              icon="palette"
-              size="sm"
-              title={t.app.actions.swapAccent}
-              onClick={(e) => toggleAccent(e.nativeEvent)}
-            />
-            <VlIconButton
-              icon={resolvedTheme === 'dark' ? 'sun' : 'moon'}
-              size="sm"
-              title={t.app.actions.toggleTheme}
-              onClick={(e) => toggleTheme(e.nativeEvent)}
-            />
-            <VlTitleToggleButton
-              icon="panel-left"
-              active={leftShown}
-              label={t.app.actions.toggleLeftSidebar}
-              onClick={toggleLeftPanel}
-            />
-            <VlTitleToggleButton
-              icon="panel-right"
-              active={rightShown}
-              label={t.app.actions.toggleRightInspector}
-              onClick={toggleRightPanel}
-            />
-          </>
-        }
-      />
-
-      <div className="demo-body">
-        <VlActivityBar
-          activeId={leftShown ? activitySection : undefined}
-          groups={activityGroups}
-          onSelect={onActivitySelect}
-        />
-
-        {leftShown && <aside className="demo-sidebar-pane">{sidebarContent}</aside>}
-
-        <main className="demo-center">
-          <VlTabBar
-            tabs={openTabs}
-            activeId={activeSectionId}
-            onSelect={openSection}
-            onClose={closeTab}
-            trailing={
-              openTabs.length > 2 ? (
-                <VlButton
-                  size="xs"
-                  variant="ghost"
-                  onClick={() =>
-                    setOpenIds(activeSectionId === 'overview' ? ['overview'] : ['overview', activeSectionId])
-                  }
-                >
-                  {t.app.actions.cleanTabs}
-                </VlButton>
-              ) : undefined
+      ) : (
+        /* DESKTOP / DUAL-PANE WORKBENCH DEMO SHELL */
+        <div className="demo-shell shape-rect">
+          <VlTitleBar
+            mode={isDual ? 'tablet' : 'desktop'}
+            brandName="VALENCE UI"
+            brandTag="COMPONENT SHOWCASE"
+            centerText={`${activeSection.subtitle} / ${activeSection.title}`}
+            centerActive
+            leftActive={leftShown}
+            rightActive={rightShown}
+            onToggleLeft={toggleLeftPanel}
+            onToggleRight={toggleRightPanel}
+            right={
+              <>
+                <VlIconButton
+                  icon="globe"
+                  size="sm"
+                  morphOnHover
+                  title={`${t.app.actions.cycleLocale} (${locale})`}
+                  onClick={() => cycleLocale(false)}
+                />
+                <VlIconButton
+                  icon={resolvedTheme === 'dark' ? 'sun' : 'moon'}
+                  size="sm"
+                  morphOnHover
+                  title={t.app.actions.toggleTheme}
+                  onClick={(e) => toggleTheme(e.nativeEvent)}
+                />
+                <VlIconButton
+                  icon="palette"
+                  size="sm"
+                  tone={accentScheme === 'swapped' ? 'secondary' : 'primary'}
+                  active={accentScheme === 'swapped'}
+                  title={t.app.actions.swapAccent}
+                  onClick={(e) => toggleAccent(e.nativeEvent)}
+                />
+                <VlIconButton
+                  icon="panel-left"
+                  size="sm"
+                  tone="primary"
+                  active={leftShown}
+                  title={t.app.actions.toggleLeftSidebar}
+                  onClick={toggleLeftPanel}
+                />
+                <VlIconButton
+                  icon="panel-right"
+                  size="sm"
+                  tone="secondary"
+                  active={rightShown}
+                  title={t.app.actions.toggleRightInspector}
+                  onClick={toggleRightPanel}
+                />
+              </>
             }
           />
 
-          <div className="demo-breadcrumb-bar">
-            <VlBreadcrumb
-              items={[
-                { label: 'Valance UI React', onClick: () => openSection('overview') },
-                { label: activeSection.group },
-                { label: activeSection.title },
-              ]}
-            />
-            <VlBadge tone="secondary" size="sm">
-              {activeSection.subtitle}
-            </VlBadge>
-          </div>
-
-          <VlScrollArea>
-            <div className="center-pad">
-              <VlTransitionSwitcher activeKey={activeSectionId} variant="fade">
-                {renderActiveView()}
-              </VlTransitionSwitcher>
-            </div>
-          </VlScrollArea>
-        </main>
-
-        {rightShown && (
-          <aside className="demo-inspector-pane">
-            <VlPanelHeader
-              title={t.app.inspector.panelTitle}
-              trailing={<VlBadge tone="secondary" size="sm">LIVE SPEC</VlBadge>}
-            />
-            <VlScrollArea>
-              <div className="insp-stack">
-                <VlCard style={{ borderLeft: '3px solid var(--accent-primary)', padding: 12 }}>
-                  <strong style={{ display: 'block', fontSize: 13, marginBottom: 6 }}>
-                    {t.app.inspector.currentModuleCard}
-                  </strong>
-                  <div className="insp-kv">
-                    <span>{t.app.inspector.moduleId}</span>
-                    <code>{activeSection.id}</code>
-                  </div>
-                  <div className="insp-kv">
-                    <span>{t.app.inspector.moduleGroup}</span>
-                    <strong>{activeSection.group}</strong>
-                  </div>
-                  <p className="insp-desc">{activeSection.summary}</p>
-                </VlCard>
-
-                <VlCard style={{ borderLeft: '3px solid var(--accent-secondary)', padding: 12 }}>
-                  <strong style={{ display: 'block', fontSize: 13, marginBottom: 6 }}>
-                    {t.app.inspector.themeStateCard}
-                  </strong>
-                  <div className="insp-kv">
-                    <span>{t.app.inspector.themeMode}</span>
-                    <code>{resolvedTheme}</code>
-                  </div>
-                  <div className="insp-kv">
-                    <span>{t.app.inspector.palette}</span>
-                    <code>{getLocalizedPaletteName(activePalette.id, activePalette.name)}</code>
-                  </div>
-                  <div className="insp-kv">
-                    <span>{t.app.inspector.accentScheme}</span>
-                    <code>{accentScheme}</code>
-                  </div>
-                  <div className="insp-kv">
-                    <span>{t.app.inspector.language}</span>
-                    <code>{locale}</code>
-                  </div>
-                  <div className="insp-kv">
-                    <span>{t.app.inspector.openTabs}</span>
-                    <strong>{t.app.inspector.tabCountUnit(openTabs.length)}</strong>
-                  </div>
-                </VlCard>
-
-                <VlButton variant="primary" icon="gesture" block onClick={() => openSection('gestures')}>
-                  {t.app.actions.goGesturesLab}
-                </VlButton>
+          <VlSplitPane
+            leftWidth={leftWidth}
+            onLeftWidthChange={setLeftWidth}
+            rightWidth={rightWidth}
+            onRightWidthChange={setRightWidth}
+            dualSideRatio={dualSideRatio}
+            onDualSideRatioChange={setDualSideRatio}
+            leftVisible={leftShown}
+            rightVisible={rightShown}
+            dualMode={isDual}
+            activity={
+              <VlActivityBar
+                items={topActivityItems}
+                bottomItems={bottomActivityItems}
+                value={activitySection}
+                activeVisible={leftShown}
+                onSelect={onActivitySelect}
+              />
+            }
+            left={
+              <div key={`left-${activitySection}`} className={`demo-panel-anim ${sidebarAnimClass}`}>
+                {activitySection === 'catalog' ? (
+                  <VlPanel
+                    title={t.app.panels.leftCatalogTitle}
+                    badge={t.app.panels.leftCatalogBadge}
+                    padded
+                  >
+                    <VlSideNav groups={navGroups} activeId={activeSectionId} onSelect={onSelectNav} />
+                  </VlPanel>
+                ) : activitySection === 'search' ? (
+                  <VlPanel title={t.app.panels.leftSearchTitle} badge="SEARCH" padded>
+                    {renderSearchPanelContent(t.app.panels.leftSearchPlaceholder)}
+                  </VlPanel>
+                ) : (
+                  <VlPanel title={t.app.panels.leftSettingsTitle} badge="TOKENS" padded>
+                    {renderSettingsStack()}
+                  </VlPanel>
+                )}
               </div>
-            </VlScrollArea>
-          </aside>
-        )}
-      </div>
+            }
+            center={
+              <>
+                <VlTabBar
+                  tabs={openTabs}
+                  activeId={activeSectionId}
+                  onSelect={openSection}
+                  onClose={closeTab}
+                  actions={
+                    openTabs.length > 1 ? (
+                      <VlButton size="xs" shape="pill" onClick={closeOtherTabs}>
+                        {t.app.actions.cleanTabs}
+                      </VlButton>
+                    ) : undefined
+                  }
+                />
 
-      <VlStatusBar
-        left={
-          <>
-            <VlBadge tone="primary" size="sm">
-              v0.5.0-alpha.1
-            </VlBadge>
-            <span>@mizauka/valance-ui-react</span>
-            <span style={{ color: 'var(--text-muted)' }}>
-              {t.app.statusBar.tabsCount(openTabs.length)}
-            </span>
-          </>
-        }
-        right={
-          <>
-            <VlBadge tone="secondary" size="sm">
-              {activeSection.subtitle}
-            </VlBadge>
-            <span>{t.app.statusBar.themeLabel(resolvedTheme, activeBgHex)}</span>
-          </>
-        }
-      />
+                <VlBreadcrumb
+                  items={[
+                    { label: 'ValanceUI', to: 'overview' },
+                    { label: activeSection.group },
+                    { label: activeSection.title, active: true },
+                  ]}
+                  onNavigate={(item) => {
+                    if (item.to) openSection(item.to)
+                  }}
+                  trailing={
+                    <VlBadge tone="secondary" size="xs">
+                      {activeSection.subtitle}
+                    </VlBadge>
+                  }
+                />
+
+                <VlScrollArea className="center-scroll">
+                  <div className="center-pad">
+                    <div key={activeSectionId} className={desktopViewAnimClass}>
+                      {renderView(activeSectionId)}
+                    </div>
+                  </div>
+                </VlScrollArea>
+              </>
+            }
+            right={
+              <VlPanel title={t.app.inspector.panelTitle} badge="LIVE SPEC" headerBorder padded>
+                <div className="insp-stack">
+                  <VlCard
+                    title={t.app.inspector.currentModuleCard}
+                    accentSide="left"
+                    accentTone="primary"
+                    surface="elevated"
+                    padding="sm"
+                  >
+                    <div className="insp-kv">
+                      <span>{t.app.inspector.moduleId}</span>
+                      <code>{activeSection.id}</code>
+                    </div>
+                    <div className="insp-kv">
+                      <span>{t.app.inspector.moduleGroup}</span>
+                      <strong>{activeSection.group}</strong>
+                    </div>
+                    <p className="insp-desc">{activeSection.summary}</p>
+                  </VlCard>
+
+                  <VlCard
+                    title={t.app.inspector.themeStateCard}
+                    accentSide="left"
+                    accentTone="secondary"
+                    surface="elevated"
+                    padding="sm"
+                  >
+                    <div className="insp-kv">
+                      <span>{t.app.inspector.themeMode}</span>
+                      <code>{resolvedTheme}</code>
+                    </div>
+                    <div className="insp-kv">
+                      <span>{t.app.inspector.palette}</span>
+                      <code>{getLocalizedPaletteName(activePalette.id, activePalette.name)}</code>
+                    </div>
+                    <div className="insp-kv">
+                      <span>{t.app.inspector.accentScheme}</span>
+                      <code>{accentScheme}</code>
+                    </div>
+                    <div className="insp-kv">
+                      <span>{t.app.inspector.language}</span>
+                      <code>
+                        {activeLocaleDisplayLabel} ({locale})
+                      </code>
+                    </div>
+                    <div className="insp-kv">
+                      <span>{t.app.inspector.openTabs}</span>
+                      <strong>{t.app.inspector.tabCountUnit(openTabs.length)}</strong>
+                    </div>
+                  </VlCard>
+
+                  <VlButton
+                    variant="primary"
+                    icon="gesture"
+                    block
+                    onClick={() => openSection('gestures')}
+                  >
+                    {t.app.actions.goGesturesLab}
+                  </VlButton>
+                </div>
+              </VlPanel>
+            }
+          />
+
+          <VlStatusBar
+            brand="VALENCE UI"
+            left={
+              <>
+                <VlBadge tone="secondary" size="xs">
+                  v1.0.0
+                </VlBadge>
+                <span>@mizauka/valance-ui-react</span>
+                <span className="st-muted">{t.app.statusBar.tabsCount(openTabs.length)}</span>
+              </>
+            }
+            right={
+              <>
+                <VlBadge tone="primary" size="xs">
+                  {activeSection.subtitle}
+                </VlBadge>
+                <span>
+                  {t.app.statusBar.themeLabel(
+                    resolvedTheme,
+                    resolvedTheme === 'light' ? activeLightBgHex : activeDarkBgHex,
+                  )}
+                </span>
+              </>
+            }
+          />
+        </div>
+      )}
 
       <VlCommandPalette
-        open={cmdOpen}
-        onClose={() => setCmdOpen(false)}
+        open={cmdPaletteOpen}
+        onOpenChange={setCmdPaletteOpen}
         items={commandItems}
+        enableHotkey
         onSelect={(item) => openSection(item.id)}
       />
       <VlToast />
-    </div>
+    </>
   )
 }

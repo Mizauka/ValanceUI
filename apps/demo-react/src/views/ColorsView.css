@@ -1,0 +1,51 @@
+.v-colors {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.v-colors .controls-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.v-colors .ctrl-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.v-colors .ctrl-label {
+  font-size: var(--ui-font-sm);
+  font-weight: 800;
+  color: var(--text-secondary);
+}
+
+.v-colors .ripple-hint-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.v-colors .swatch-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.v-colors .sec-heading {
+  margin: 0;
+  font-size: var(--ui-font-base);
+  font-weight: 800;
+  color: var(--text-primary);
+  padding-left: 10px;
+  border-left: 4px solid var(--accent-secondary);
+}
+
+.v-colors .swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 10px;
+}

@@ -9,38 +9,46 @@ import {
   ValanceProvider,
   VlAccordion,
   VlActivityBar,
+  VlAvatar,
   VlBadge,
   VlBottomDock,
   VlButton,
   VlCalendar,
   VlCalloutBanner,
   VlCheckbox,
+  VlColorSwatch,
   VlCommandPalette,
   VlDatePicker,
   VlDateTimePicker,
   VlDialog,
   VlDockSheet,
+  VlEmptyState,
   VlIcon,
   VlInput,
+  VlKbd,
   VlLineChart,
   VlNavRail,
   VlPalettePicker,
   VlProgress,
+  VlPullRefresh,
   VlPushDrawer,
   VlQuadrantCanvas,
   VlRadioGroup,
+  VlScrollArea,
   VlSegmentedControl,
   VlSelect,
   VlShape,
   VlSheet,
   VlSideNav,
   VlSlider,
+  VlSplitPane,
   VlSpring,
   VlStepper,
   VlSwitch,
   VlTable,
   VlTag,
   VlTagInput,
+  VlTimeline,
   VlTimePicker,
   VlToast,
   VlWorkbenchShell,
@@ -99,7 +107,7 @@ describe('@mizauka/valance-ui-react core & parity', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: /Create/i }))
     expect(clicked).toBe(1)
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    fireEvent.click(screen.getByRole('button', { name: /Remove/i }))
     expect(closed).toBe(1)
     expect(screen.getByText('Active')).toBeTruthy()
   })
@@ -370,7 +378,7 @@ describe('@mizauka/valance-ui-react core & parity', () => {
     render(<ParityFormsHarness />)
     fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
     fireEvent.click(screen.getByRole('button', { name: 'One-Compartment' }))
-    fireEvent.change(screen.getByPlaceholderText('Filter...'), { target: { value: 'kalman' } })
+    fireEvent.change(screen.getByPlaceholderText(/Search options/i), { target: { value: 'kalman' } })
     fireEvent.click(screen.getByRole('option', { name: /OU Kalman/ }))
     fireEvent.click(screen.getByRole('switch'))
 
@@ -394,7 +402,8 @@ describe('@mizauka/valance-ui-react core & parity', () => {
     }
 
     render(<PickerHarness />)
-    expect(screen.getByText('2026-12-20')).toBeTruthy()
+    expect(screen.getAllByText('2026-12-20').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText('Dec 2026')).toBeTruthy()
     expect(screen.getByText('09')).toBeTruthy()
     expect(screen.getAllByText('30').length).toBeGreaterThanOrEqual(2)
     expect(screen.getByText('2026-12-20 09:30')).toBeTruthy()
@@ -493,5 +502,109 @@ describe('@mizauka/valance-ui-react core & parity', () => {
     expect(screen.getByText('72%')).toBeTruthy()
     expect(screen.getByText('Target')).toBeTruthy()
     expect(screen.getByTestId('tier').textContent).toMatch(/^(desktop|tablet|phone)\|(true|false)$/)
+  })
+
+  it('supports 1:1 Vue parity for VlSplitPane, bidirectional VlPushDrawer, unified VlDockSheet, and VlPullRefresh', () => {
+    let navSwitched = ''
+    let morphReceived = false
+    render(
+      <div>
+        <VlSplitPane
+          leftVisible
+          rightVisible
+          activity={<div>ActRail</div>}
+          left={<div>LeftPane</div>}
+          center={
+            <VlScrollArea>
+              <div>CenterScrollContent</div>
+            </VlScrollArea>
+          }
+          right={<div>RightPane</div>}
+        />
+        <VlPushDrawer
+          contained
+          open
+          rightOpen={false}
+          drawer={<div>LeftDrawerBody</div>}
+          rightDrawer={<div>RightDrawerBody</div>}
+        >
+          <div>MainDrawerSurface</div>
+        </VlPushDrawer>
+        <VlDockSheet
+          contained
+          detent="docked"
+          floating={false}
+          title="Quick Actions"
+          navItems={[
+            { id: 'home', label: 'HomeTab', icon: 'home' },
+            { id: 'logs', label: 'LogsTab', icon: 'clock' },
+          ]}
+          activeNav="home"
+          onActiveNavChange={(id) => {
+            navSwitched = id
+          }}
+          onMorphState={() => {
+            morphReceived = true
+          }}
+        >
+          <div>UnifiedSheetInner</div>
+        </VlDockSheet>
+        <VlPullRefresh refreshing={false} onRefresh={() => {}}>
+          <div>RefreshableListItem</div>
+        </VlPullRefresh>
+      </div>,
+    )
+
+    expect(screen.getByText('ActRail')).toBeTruthy()
+    expect(screen.getByText('LeftPane')).toBeTruthy()
+    expect(screen.getByText('CenterScrollContent')).toBeTruthy()
+    expect(screen.getByText('RightPane')).toBeTruthy()
+    expect(screen.getByText('LeftDrawerBody')).toBeTruthy()
+    expect(screen.getByText('RightDrawerBody')).toBeTruthy()
+    expect(screen.getByText('RefreshableListItem')).toBeTruthy()
+
+    fireEvent.click(screen.getByText('LogsTab'))
+    expect(navSwitched).toBe('logs')
+    expect(morphReceived).toBe(true)
+  })
+
+  it('renders M3E VlAvatar, VlColorSwatch, morph VlProgress, VlEmptyState, VlTimeline, and VlKbd keys', () => {
+    let ctaClicks = 0
+    let pickedTimeline: string | number = ''
+    render(
+      <div>
+        <VlAvatar name="VU" size="lg" m3Shape="clover-4" status="online" />
+        <VlColorSwatch name="Primary Accent" token="--accent-primary" description="Brand accent" />
+        <VlProgress variant="morph" value={54} showLabel ringSize={56} />
+        <VlEmptyState
+          compact
+          shape="clover-4"
+          title="Nothing Here"
+          description="Try resetting filters"
+          ctaLabel="Reset Filters"
+          onAction={() => ctaClicks++}
+        />
+        <VlTimeline
+          items={[
+            { id: 't1', group: 'Today', time: '09:00', title: 'Morning Dose', badge: 'OK' },
+            { id: 't2', group: 'Today', time: '21:00', title: 'Evening Dose' },
+          ]}
+          activeId="t1"
+          onSelect={(it) => {
+            pickedTimeline = it.id
+          }}
+        />
+        <VlKbd keys="Ctrl + K" />
+      </div>,
+    )
+
+    expect(screen.getByText('Primary Accent')).toBeTruthy()
+    expect(screen.getByText('--accent-primary')).toBeTruthy()
+    expect(screen.getByText('54%')).toBeTruthy()
+    expect(screen.getByText('Ctrl + K')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Reset Filters/i }))
+    expect(ctaClicks).toBe(1)
+    fireEvent.click(screen.getByText('Evening Dose'))
+    expect(pickedTimeline).toBe('t2')
   })
 })

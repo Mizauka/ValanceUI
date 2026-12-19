@@ -1,0 +1,1105 @@
+/* ============================================================================
+ * Valance UI — Layout & Gesture Components (1:1 Vue Parity)
+ * ============================================================================ */
+
+/* ── VlCard ───────────────────────────────────────────────────────────────── */
+.vl-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  transition: background-color 0.18s var(--ease-nonlinear);
+}
+
+.vl-card.surf-surface {
+  background-color: var(--bg-surface);
+}
+
+.vl-card.surf-elevated {
+  background-color: var(--bg-elevated);
+}
+
+.vl-card.surf-base {
+  background-color: var(--bg-base);
+}
+
+.vl-card.surf-activity {
+  background-color: var(--bg-activity);
+}
+
+.vl-card.bordered {
+  border: 1px solid var(--divider-hairline);
+}
+
+.vl-card.interactive {
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vl-card.interactive:hover {
+    background-color: var(--bg-hover);
+  }
+}
+
+.vl-card-accent {
+  position: absolute;
+}
+
+.vl-card.acc-left {
+  padding-left: 4px;
+}
+
+.vl-card.acc-left .vl-card-accent {
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+}
+
+.vl-card.acc-top {
+  padding-top: 3px;
+}
+
+.vl-card.acc-top .vl-card-accent {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+}
+
+.vl-card.tone-primary .vl-card-accent {
+  background-color: var(--accent-primary);
+}
+
+.vl-card.tone-secondary .vl-card-accent {
+  background-color: var(--accent-secondary);
+}
+
+.vl-card.tone-danger .vl-card-accent {
+  background-color: var(--accent-danger);
+}
+
+.vl-card.tone-success .vl-card-accent {
+  background-color: var(--accent-success);
+}
+
+.vl-card.tone-warning .vl-card-accent {
+  background-color: var(--accent-warning);
+}
+
+.vl-card.tone-info .vl-card-accent {
+  background-color: var(--accent-info);
+}
+
+.vl-card.tone-neutral .vl-card-accent {
+  background-color: var(--divider-strong);
+}
+
+.vl-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.vl-card.pad-none .vl-card-head {
+  padding: 0;
+}
+
+.vl-card.pad-sm .vl-card-head {
+  padding: 10px 12px 0 12px;
+}
+
+.vl-card.pad-md .vl-card-head {
+  padding: 14px 16px 0 16px;
+}
+
+.vl-card.pad-lg .vl-card-head {
+  padding: 18px 20px 0 20px;
+}
+
+.vl-card-titles {
+  min-width: 0;
+}
+
+.vl-card-title {
+  margin: 0;
+  font-size: var(--ui-font-base);
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.vl-card-sub {
+  margin: 2px 0 0 0;
+  font-size: var(--ui-font-sm);
+  color: var(--text-muted);
+}
+
+.vl-card-extra {
+  flex-shrink: 0;
+}
+
+.vl-card.pad-none .vl-card-body {
+  padding: 0;
+}
+
+.vl-card.pad-sm .vl-card-body {
+  padding: 10px 12px;
+}
+
+.vl-card.pad-md .vl-card-body {
+  padding: 14px 16px;
+}
+
+.vl-card.pad-lg .vl-card-body {
+  padding: 18px 20px;
+}
+
+.vl-card-foot {
+  border-top: 1px solid var(--divider-hairline);
+}
+
+.vl-card.pad-sm .vl-card-foot {
+  padding: 8px 12px;
+}
+
+.vl-card.pad-md .vl-card-foot {
+  padding: 10px 16px;
+}
+
+.vl-card.pad-lg .vl-card-foot {
+  padding: 12px 20px;
+}
+
+/* ── VlPanel ──────────────────────────────────────────────────────────────── */
+.vl-panel {
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-surface);
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+}
+
+.vl-panel.surf-base {
+  background-color: var(--bg-base);
+}
+
+.vl-panel.surf-elevated {
+  background-color: var(--bg-elevated);
+}
+
+.vl-panel.surf-sidebar {
+  background-color: var(--bg-sidebar, var(--bg-surface));
+}
+
+.vl-panel-header {
+  height: 40px;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--pane-pad);
+  gap: 8px;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.vl-panel-header.bordered {
+  border-bottom: 1px solid var(--divider-hairline);
+}
+
+.vl-panel-title {
+  font-size: var(--ui-font-md);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vl-panel-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.vl-panel-scroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.vl-panel-static {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.vl-panel-padded {
+  padding: var(--pane-pad);
+}
+
+/* ── VlScrollArea ─────────────────────────────────────────────────────────── */
+.vl-csa-root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.vl-csa-root.csa-horizontal {
+  flex-direction: row;
+  height: 100%;
+}
+
+.vl-csa-viewport {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.vl-csa-viewport::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.csa-vp-vertical {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.csa-vp-horizontal {
+  overflow-x: auto;
+  overflow-y: hidden;
+  display: flex;
+  align-items: stretch;
+}
+
+.vl-csa-track {
+  position: absolute;
+  z-index: 20;
+  background-color: transparent;
+}
+
+.csa-track-vertical {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+}
+
+.csa-track-horizontal {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 10px;
+}
+
+.vl-csa-thumb {
+  position: absolute;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.csa-thumb-vertical {
+  top: 0;
+  right: 0;
+  width: 12px;
+}
+
+.csa-thumb-horizontal {
+  left: 0;
+  bottom: 0;
+  height: 10px;
+}
+
+.vl-csa-thumb-bar {
+  position: absolute;
+  display: block;
+  background-color: var(--scrollbar-thumb);
+  pointer-events: none;
+  transition:
+    top 0.24s var(--ease-nonlinear),
+    bottom 0.24s var(--ease-nonlinear),
+    left 0.24s var(--ease-nonlinear),
+    right 0.24s var(--ease-nonlinear),
+    width 0.24s var(--ease-nonlinear),
+    height 0.24s var(--ease-nonlinear),
+    border-radius 0.24s var(--ease-nonlinear),
+    background-color 0.22s var(--ease-nonlinear);
+}
+
+.csa-bar-vertical {
+  top: 4px;
+  bottom: 4px;
+  right: 3px;
+  width: 4px;
+  border-radius: 2px;
+}
+
+.csa-bar-vertical.active {
+  top: 0px;
+  bottom: 0px;
+  right: 0px;
+  width: 10px;
+  border-radius: 0px;
+  background-color: var(--accent-primary);
+}
+
+.csa-bar-horizontal {
+  left: 4px;
+  right: 4px;
+  bottom: 2px;
+  height: 3px;
+  border-radius: 1.5px;
+}
+
+.csa-bar-horizontal.active {
+  left: 0px;
+  right: 0px;
+  bottom: 0px;
+  height: 7px;
+  border-radius: 0px;
+  background-color: var(--accent-primary);
+}
+
+/* ── VlSplitPane ──────────────────────────────────────────────────────────── */
+.vl-split-main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+.vl-split-center {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--bg-base);
+}
+
+.vl-split-pane {
+  height: 100%;
+  flex: 0 0 auto;
+  overflow: hidden;
+  opacity: 1;
+  transition:
+    width 0.3s var(--ease-nonlinear),
+    min-width 0.3s var(--ease-nonlinear),
+    opacity 0.24s var(--ease-nonlinear);
+}
+
+.vl-split-pane.no-transition,
+.vl-split-pane.no-transition .vl-pane-inner {
+  transition: none !important;
+}
+
+.vl-split-pane.collapsed {
+  width: 0 !important;
+  min-width: 0 !important;
+  flex-shrink: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.vl-pane-inner {
+  height: 100%;
+  max-width: 100%;
+  transform: translateX(0);
+  transition: transform 0.36s var(--ease-nonlinear);
+}
+
+.vl-left-pane.collapsed .vl-left-inner {
+  max-width: none;
+  transform: translateX(-28px);
+}
+
+.vl-right-pane.collapsed .vl-right-inner {
+  max-width: none;
+  transform: translateX(28px);
+}
+
+.vl-split-sash {
+  position: relative;
+  width: 10px;
+  min-width: 10px;
+  height: 100%;
+  cursor: col-resize;
+  background-color: var(--bg-activity);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  z-index: 10;
+  touch-action: none;
+  overflow: hidden;
+  opacity: 1;
+  transition:
+    width 0.36s var(--ease-nonlinear),
+    min-width 0.36s var(--ease-nonlinear),
+    opacity 0.24s var(--ease-nonlinear),
+    background-color 0.2s var(--ease-nonlinear);
+}
+
+.vl-split-sash.collapsed {
+  width: 0;
+  min-width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.vl-sash-handle {
+  width: 4px;
+  height: 52px;
+  border-radius: 2px;
+  background-color: var(--sash-handle);
+  transition:
+    width 0.26s var(--ease-nonlinear),
+    height 0.28s var(--ease-nonlinear),
+    border-radius 0.26s var(--ease-nonlinear),
+    background-color 0.22s var(--ease-nonlinear);
+}
+
+.vl-split-sash:hover,
+.vl-split-sash.dragging {
+  background-color: var(--accent-primary-soft);
+}
+
+.vl-split-sash:hover .vl-sash-handle,
+.vl-split-sash.dragging .vl-sash-handle {
+  width: 10px;
+  height: 92px;
+  border-radius: 0px;
+  background-color: var(--accent-primary);
+}
+
+/* ── VlPushDrawer ─────────────────────────────────────────────────────────── */
+.vl-push-shell {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: var(--bg-sidebar, var(--bg-surface));
+  touch-action: pan-y;
+}
+
+.vl-push-shell.contained {
+  width: 100%;
+  height: 100%;
+  --vl-safe-top: 0px;
+  --vl-safe-bottom: 0px;
+  --vl-safe-left: 0px;
+  --vl-safe-right: 0px;
+}
+
+.vl-drawer-backdrop-slot {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.vl-push-drawer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  z-index: 10;
+  display: flex;
+  background-color: var(--bg-sidebar, var(--bg-surface));
+  border-right: 1px solid var(--divider-hairline);
+  transform-origin: center center;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  transition:
+    transform 0.36s var(--ease-standard),
+    opacity 0.28s var(--ease-standard);
+}
+
+.vl-push-drawer.fullscreen {
+  border-right: none;
+}
+
+.vl-push-drawer-overlay {
+  display: flex;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.vl-push-drawer.side-right {
+  left: auto;
+  right: 0;
+  border-right: none;
+  border-left: 1px solid var(--divider-hairline);
+}
+
+.vl-push-drawer.dragging {
+  transition: none;
+}
+
+.vl-push-drawer:not(.contained) > .vl-push-drawer-overlay > :not(.vl-activity-bar) {
+  padding-top: var(--vl-safe-top, env(safe-area-inset-top, 0px));
+}
+
+.vl-push-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-base);
+  will-change: transform;
+  backface-visibility: hidden;
+  overflow: hidden;
+  transition:
+    transform 0.36s var(--ease-standard),
+    border-radius 0.28s var(--ease-standard),
+    box-shadow 0.28s var(--ease-standard);
+}
+
+.vl-push-stage-overlay {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.vl-push-stage.dragging {
+  transition: none;
+}
+
+.vl-drawer-scrim {
+  position: absolute;
+  inset: 0;
+  background-color: #000000;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 50;
+  backface-visibility: hidden;
+  transition: opacity 0.32s var(--ease-standard);
+}
+
+.vl-drawer-scrim.dragging {
+  transition: none;
+}
+
+.vl-drawer-scrim.active {
+  pointer-events: auto;
+}
+
+/* ── VlPullRefresh ────────────────────────────────────────────────────────── */
+.vl-pull-refresh {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
+  user-select: none;
+  overscroll-behavior-y: contain;
+}
+
+.vl-pull-indicator-zone {
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--bg-surface);
+  border-bottom: 0 solid var(--divider-hairline);
+  transition: height 0.38s var(--ease-m3-spatial), opacity 0.2s var(--ease-m3-effects-fast);
+  opacity: 0;
+  touch-action: pan-y;
+}
+
+.vl-pull-indicator-zone.visible {
+  opacity: 1;
+  border-bottom-width: 1px;
+}
+
+.vl-pull-indicator-zone.dragging {
+  transition: none;
+}
+
+.vl-pull-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 5px;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--divider-strong);
+  transition:
+    background-color 0.2s var(--ease-nonlinear),
+    border-color 0.2s var(--ease-nonlinear);
+}
+
+.vl-pull-pill.ready {
+  background-color: var(--accent-primary-soft);
+  border-color: var(--accent-primary);
+}
+
+.vl-pull-refresh.t-secondary .vl-pull-pill.ready {
+  background-color: var(--accent-secondary-soft);
+  border-color: var(--accent-secondary);
+}
+
+.vl-pull-text {
+  font-size: var(--ui-font-xs);
+  font-weight: 800;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.vl-pull-spin {
+  animation: vl-m3-slow-spin 3.2s linear infinite;
+}
+
+@keyframes vl-m3-slow-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.vl-pull-body {
+  flex: 1;
+  min-height: 0;
+  touch-action: pan-x;
+  overscroll-behavior-y: contain;
+}
+
+/* ── VlAccordion & VlCollapse ─────────────────────────────────────────────── */
+.vl-accordion {
+  display: flex;
+  flex-direction: column;
+}
+
+.vl-accordion.surf-surface {
+  background-color: var(--bg-surface);
+}
+
+.vl-accordion.surf-elevated {
+  background-color: var(--bg-elevated);
+}
+
+.vl-accordion.surf-transparent {
+  background-color: transparent;
+}
+
+.vl-accordion.bordered {
+  border: 1px solid var(--divider-hairline);
+}
+
+.vl-accordion-head {
+  height: var(--ui-row-height);
+  min-height: var(--ui-row-height);
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--pane-pad);
+  background-color: transparent;
+  font-size: var(--ui-font-sm);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  text-align: left;
+  transition: background-color 0.18s var(--ease-nonlinear), color 0.18s var(--ease-nonlinear);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vl-accordion-head:hover {
+    background-color: var(--bg-hover);
+    color: var(--text-primary);
+  }
+}
+
+.vl-accordion-chevron {
+  display: inline-flex;
+  align-items: center;
+  transition: transform 0.22s var(--ease-decel), color 0.16s var(--ease-decel);
+}
+
+.vl-accordion-chevron.rotated {
+  transform: rotate(90deg);
+  color: var(--accent-primary-text);
+}
+
+.vl-accordion-icon {
+  color: var(--accent-primary-text);
+  flex-shrink: 0;
+}
+
+.vl-accordion-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vl-accordion-count {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 8px;
+  background-color: var(--accent-primary-soft);
+  color: var(--accent-primary-text);
+  flex-shrink: 0;
+}
+
+.vl-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--vl-collapse-ms, 320ms) var(--ease-decel),
+    opacity 220ms var(--ease-decel);
+}
+
+.vl-collapse.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.vl-collapse-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.vl-collapse.is-open:not(.is-animating) .vl-collapse-inner {
+  overflow: visible;
+}
+
+.vl-collapse-content {
+  transform: translateY(-4px);
+  transition: transform var(--vl-collapse-ms, 320ms) var(--ease-decel);
+}
+
+.vl-collapse.is-open .vl-collapse-content {
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vl-collapse {
+    transition: opacity 150ms ease;
+  }
+
+  .vl-collapse-content {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* ── VlSnapPager ──────────────────────────────────────────────────────────── */
+@property --vl-pager-from {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+@property --vl-pager-to {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: -100%;
+}
+
+.vl-snap-pager {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: visible;
+}
+
+.vl-snap-pager.is-animating {
+  overflow: hidden;
+}
+
+.vl-pager-track {
+  position: relative;
+  display: flex;
+  flex: 1 1 100%;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.vl-pager-track.is-driving-kf-a {
+  will-change: transform;
+  animation: vl-pager-track-a var(--vl-pager-kf-ms, 420ms) cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.vl-pager-track.is-driving-kf-b {
+  will-change: transform;
+  animation: vl-pager-track-b var(--vl-pager-kf-ms, 420ms) cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.vl-snap-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.vl-snap-page.is-slot-anchor {
+  position: relative;
+  flex: 0 0 100%;
+  z-index: 2;
+}
+
+.vl-snap-page.is-slot-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.vl-snap-page.is-leaving {
+  pointer-events: none;
+}
+
+.vl-snap-page.is-parked {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.vl-snap-page.is-fade-kf-enter-a {
+  will-change: opacity, transform;
+  animation: vl-pager-fade-in-a 0.38s linear both;
+}
+
+.vl-snap-page.is-fade-kf-enter-b {
+  will-change: opacity, transform;
+  animation: vl-pager-fade-in-b 0.38s linear both;
+}
+
+.vl-snap-page.is-fade-kf-leave-a {
+  will-change: opacity, transform;
+  animation: vl-pager-fade-out-a 0.38s linear both;
+}
+
+.vl-snap-page.is-fade-kf-leave-b {
+  will-change: opacity, transform;
+  animation: vl-pager-fade-out-b 0.38s linear both;
+}
+
+@keyframes vl-pager-track-a {
+  from {
+    transform: translate3d(var(--vl-pager-from, 0%), 0, 0);
+  }
+  to {
+    transform: translate3d(var(--vl-pager-to, -100%), 0, 0);
+  }
+}
+
+@keyframes vl-pager-track-b {
+  from {
+    transform: translate3d(var(--vl-pager-from, 0%), 0, 0);
+  }
+  to {
+    transform: translate3d(var(--vl-pager-to, -100%), 0, 0);
+  }
+}
+
+@keyframes vl-pager-fade-in-a {
+  0%,
+  30% {
+    opacity: 0;
+    transform: scale3d(0.994, 0.994, 1);
+    animation-timing-function: cubic-bezier(0.28, 0.12, 0.22, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+@keyframes vl-pager-fade-in-b {
+  0%,
+  30% {
+    opacity: 0;
+    transform: scale3d(0.994, 0.994, 1);
+    animation-timing-function: cubic-bezier(0.28, 0.12, 0.22, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+@keyframes vl-pager-fade-out-a {
+  0% {
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  }
+  42%,
+  100% {
+    opacity: 0;
+    transform: scale3d(0.997, 0.997, 1);
+  }
+}
+
+@keyframes vl-pager-fade-out-b {
+  0% {
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  }
+  42%,
+  100% {
+    opacity: 0;
+    transform: scale3d(0.997, 0.997, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vl-pager-track.is-driving-kf-a,
+  .vl-pager-track.is-driving-kf-b,
+  .vl-snap-page.is-fade-kf-enter-a,
+  .vl-snap-page.is-fade-kf-enter-b,
+  .vl-snap-page.is-fade-kf-leave-a,
+  .vl-snap-page.is-fade-kf-leave-b {
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* ── VlWorkbenchShell ─────────────────────────────────────────────────────── */
+.vl-wb-shell {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--bg-base);
+}
+
+.vl-wb-mobile-stage-outer {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--bg-base);
+}
+
+.vl-wb-mobile-stage-outer.recessed {
+  background-color: #000000;
+}
+
+.vl-wb-mobile-recess {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--bg-base);
+  transform-origin: center top;
+  will-change: transform;
+}
+
+.vl-wb-mobile-host {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── VlTransitionSwitcher ─────────────────────────────────────────────────── */
+.vl-transition-switcher {
+  position: relative;
+  overflow: visible;
+}
+
+.vl-ts-view-fade-through {
+  animation: vl-ts-in-fade 220ms var(--ease-decel);
+}
+
+.vl-ts-view-panel-fade {
+  animation: vl-ts-in-panel 200ms var(--ease-decel);
+}
+
+.vl-ts-view-slide-v {
+  animation: vl-ts-in-slide-v 220ms var(--ease-decel);
+}
+
+.vl-ts-view-slide-h {
+  animation: vl-ts-in-slide-h 220ms var(--ease-decel);
+}
+
+@keyframes vl-ts-in-fade {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes vl-ts-in-panel {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vl-ts-in-slide-v {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vl-ts-in-slide-h {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}

@@ -106,6 +106,7 @@ export {
   type VlTagProps,
   type VlDividerProps,
   type VlAvatarProps,
+  type VlKbdProps,
   type VlShapeProps,
   type VlElasticPressProps,
   type VlFocusableProps,

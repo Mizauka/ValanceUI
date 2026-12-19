@@ -1,3 +1,4 @@
+import '../../styles/layout.css'
 import {
   createContext,
   forwardRef,
@@ -7,507 +8,474 @@ import {
   useState,
   type CSSProperties,
   type HTMLAttributes,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
 import { VlIcon } from '../icons/VlIcon'
 import type { IconName } from '../icons/iconRegistry'
-import { VlBadge, VlDivider } from '../primitives'
-import { useSplitResize } from '../../hooks/useSplitResize'
-import { useBackHandler } from '../../hooks/useBackNavigation'
-import { vlRubberBand } from '../../styles/vlSpring'
+import { VlBadge, VlDivider, VlMotionOverlay } from '../primitives'
+import { prefersReducedMotion } from '../../styles/motion'
+import { VlScrollArea } from './VlScrollArea'
+import { VlSplitPane } from './VlSplitPane'
+import { VlPushDrawer } from './VlPushDrawer'
 
-// ─── Core Containers ─────────────────────────────────────────────────
-export const VlCard = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function VlCard(
-  { className = '', ...rest },
-  ref,
-) {
-  return <div ref={ref} className={`vl-card ${className}`.trim()} {...rest} />
-})
+export {
+  VlScrollArea,
+  type VlScrollAreaHandle,
+  type VlScrollAreaProps,
+} from './VlScrollArea'
+export { VlSplitPane, type VlSplitPaneProps } from './VlSplitPane'
+export { VlPushDrawer, type VlPushDrawerProps } from './VlPushDrawer'
+export { VlPullRefresh, type VlPullRefreshProps } from './VlPullRefresh'
+export { VlSnapPager, type VlSnapPagerProps } from './VlSnapPager'
 
-export const VlPanel = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function VlPanel(
-  { className = '', ...rest },
-  ref,
-) {
-  return <section ref={ref} className={`vl-panel ${className}`.trim()} {...rest} />
-})
+// ─── VlCard (1:1 Vue Parity) ─────────────────────────────────────────
+export interface VlCardProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
+  title?: string
+  subtitle?: string
+  surface?: 'surface' | 'elevated' | 'base' | 'activity'
+  accentSide?: 'none' | 'left' | 'top'
+  accentTone?: 'primary' | 'secondary' | 'danger' | 'success' | 'warning' | 'info' | 'neutral'
+  bordered?: boolean
+  interactive?: boolean
+  padding?: 'none' | 'sm' | 'md' | 'lg'
+  header?: ReactNode
+  extra?: ReactNode
+  footer?: ReactNode
+}
 
-export const VlScrollArea = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
-  function VlScrollArea({ className = '', style, ...rest }, ref) {
-    return (
-      <div
-        ref={ref}
-        className={`vl-scroll-area ${className}`.trim()}
-        style={{ overflowY: 'auto', minHeight: 0, flex: 1, ...style }}
-        {...rest}
-      />
-    )
+export const VlCard = forwardRef<HTMLElement, VlCardProps>(function VlCard(
+  {
+    title,
+    subtitle,
+    surface = 'surface',
+    accentSide = 'none',
+    accentTone = 'primary',
+    bordered = true,
+    interactive = false,
+    padding = 'md',
+    header,
+    extra,
+    footer,
+    children,
+    className = '',
+    ...rest
   },
-)
-
-export interface VlSplitPaneProps {
-  left: ReactNode
-  right: ReactNode
-  initialWidth?: number
-  minWidth?: number
-  maxWidth?: number
-  storageKey?: string
-  className?: string
-}
-
-export function VlSplitPane({
-  left,
-  right,
-  initialWidth = 280,
-  minWidth = 180,
-  maxWidth = 520,
-  storageKey,
-  className = '',
-}: VlSplitPaneProps) {
-  const { width, setWidth, dragging, onHandlePointerDown } = useSplitResize({
-    initialWidth,
-    minWidth,
-    maxWidth,
-    storageKey,
-  })
+  ref,
+) {
   return (
-    <div className={className} style={{ display: 'flex', flex: 1, minHeight: 0, minWidth: 0 }}>
-      <div style={{ width, flexShrink: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-        {left}
-      </div>
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-valuenow={Math.round(width)}
-        aria-valuemin={minWidth}
-        aria-valuemax={maxWidth}
-        className={`vl-split-sash${dragging ? ' is-dragging' : ''}`}
-        onPointerDown={onHandlePointerDown}
-        onDoubleClick={() => setWidth(initialWidth)}
-      />
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-        {right}
-      </div>
-    </div>
-  )
-}
-
-// ─── VlPushDrawer (1:1 Interactive Gesture Push Drawer) ──────────────
-export interface VlPushDrawerProps {
-  open: boolean
-  onOpenChange?: (open: boolean) => void
-  drawer: ReactNode
-  drawerWidth?: number
-  fullScreen?: boolean
-  edgeWidth?: number
-  children: ReactNode
-  className?: string
-}
-
-export function VlPushDrawer({
-  open,
-  onOpenChange,
-  drawer,
-  drawerWidth = 300,
-  fullScreen = false,
-  edgeWidth = 28,
-  children,
-  className = '',
-}: VlPushDrawerProps) {
-  const hostRef = useRef<HTMLDivElement | null>(null)
-  const [dragProgress, setDragProgress] = useState<number | null>(null)
-  const dragRef = useRef<{
-    pointerId: number
-    startX: number
-    startY: number
-    lastX: number
-    lastT: number
-    vx: number
-    baseProgress: number
-    locked: boolean
-    cancelled: boolean
-    width: number
-  } | null>(null)
-
-  useBackHandler(open, () => {
-    onOpenChange?.(false)
-    return true
-  }, 20)
-
-  const resolvedWidth = () => {
-    if (fullScreen && hostRef.current && hostRef.current.clientWidth > 0) {
-      return hostRef.current.clientWidth
-    }
-    return drawerWidth
-  }
-
-  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const target = e.target as HTMLElement | null
-    if (target?.closest('[data-no-drawer-gesture], [data-vl-gesture-ignore="true"]')) return
-    const rect = hostRef.current?.getBoundingClientRect()
-    if (!rect) return
-    const localX = e.clientX - rect.left
-    if (!open && localX > edgeWidth) return
-    dragRef.current = {
-      pointerId: e.pointerId,
-      startX: e.clientX,
-      startY: e.clientY,
-      lastX: e.clientX,
-      lastT: performance.now(),
-      vx: 0,
-      baseProgress: open ? 1 : 0,
-      locked: false,
-      cancelled: false,
-      width: Math.max(120, resolvedWidth()),
-    }
-  }
-
-  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const d = dragRef.current
-    if (!d || d.cancelled || d.pointerId !== e.pointerId) return
-    const dx = e.clientX - d.startX
-    const dy = e.clientY - d.startY
-    if (!d.locked) {
-      if (Math.hypot(dx, dy) < 8) return
-      if (Math.abs(dy) > Math.abs(dx) * 1.15) {
-        d.cancelled = true
-        return
-      }
-      d.locked = true
-    }
-    const now = performance.now()
-    const dt = Math.max(1, now - d.lastT)
-    d.vx = ((e.clientX - d.lastX) / dt) * 1000
-    d.lastX = e.clientX
-    d.lastT = now
-
-    const raw = d.baseProgress + dx / d.width
-    const clamped =
-      raw < 0
-        ? vlRubberBand(raw, 0.06, 0.4)
-        : raw > 1
-          ? 1 + vlRubberBand(raw - 1, 0.06, 0.4)
-          : raw
-    setDragProgress(clamped)
-  }
-
-  const finishDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const d = dragRef.current
-    if (!d || d.pointerId !== e.pointerId) return
-    dragRef.current = null
-    if (!d.locked || dragProgress === null) {
-      setDragProgress(null)
-      return
-    }
-    const nextOpen =
-      Math.abs(d.vx) > 360 ? d.vx > 0 : dragProgress >= 0.45
-    setDragProgress(null)
-    if (nextOpen !== open) onOpenChange?.(nextOpen)
-  }
-
-  const p = dragProgress ?? (open ? 1 : 0)
-  const clampedP = Math.max(0, Math.min(1, p))
-  const wCss = fullScreen ? '100%' : `${drawerWidth}px`
-  const dragging = dragProgress !== null
-  // Progressive veil fades down to 0 when fullScreen reaches 1
-  const veilOpacity = fullScreen ? Math.max(0, Math.sin(clampedP * Math.PI) * 0.14) : clampedP * 0.22
-
-  return (
-    <div
-      ref={hostRef}
-      className={`vl-push-drawer ${className}`.trim()}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={finishDrag}
-      onPointerCancel={finishDrag}
+    <article
+      ref={ref}
+      className={`vl-card shape-rect surf-${surface} acc-${accentSide} tone-${accentTone} pad-${padding}${bordered ? ' bordered' : ''}${interactive ? ' interactive' : ''} ${className}`.trim()}
+      {...rest}
     >
-      <aside
-        className="vl-push-drawer-pane"
-        style={{
-          width: wCss,
-          transform: `translate3d(${((p - 1) * 100).toFixed(2)}%, 0, 0)`,
-          transition: dragging ? 'none' : 'transform 260ms var(--ease-decel)',
-        }}
-      >
-        {drawer}
-      </aside>
-      <div
-        className="vl-push-drawer-main"
-        style={{
-          transform: fullScreen
-            ? `translate3d(${(p * 100).toFixed(2)}%, 0, 0)`
-            : `translate3d(${(p * drawerWidth).toFixed(1)}px, 0, 0)`,
-          transition: dragging ? 'none' : 'transform 260ms var(--ease-decel)',
-        }}
-      >
-        {children}
-        {clampedP > 0.01 && (
-          <div
-            aria-hidden="true"
-            className="vl-push-drawer-veil"
-            style={{
-              opacity: veilOpacity,
-              pointerEvents: open && !fullScreen ? 'auto' : 'none',
-            }}
-            onClick={() => open && onOpenChange?.(false)}
-          />
-        )}
-      </div>
-    </div>
+      {accentSide !== 'none' && <span className="vl-card-accent shape-rect" aria-hidden="true" />}
+
+      {(header !== undefined || title) && (
+        <header className="vl-card-head">
+          {header !== undefined ? (
+            header
+          ) : (
+            <div className="vl-card-titles">
+              {title && <h3 className="vl-card-title">{title}</h3>}
+              {subtitle && <p className="vl-card-sub">{subtitle}</p>}
+            </div>
+          )}
+          {extra && <div className="vl-card-extra">{extra}</div>}
+        </header>
+      )}
+
+      <div className="vl-card-body">{children}</div>
+
+      {footer && <footer className="vl-card-foot">{footer}</footer>}
+    </article>
   )
+})
+
+// ─── VlPanel (1:1 Vue Parity) ────────────────────────────────────────
+export interface VlPanelProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
+  title?: string
+  badge?: string
+  badgeTone?: 'primary' | 'secondary' | 'neutral'
+  hideHeader?: boolean
+  scrollable?: boolean
+  padded?: boolean
+  headerBorder?: boolean
+  surface?: 'surface' | 'base' | 'elevated' | 'sidebar'
+  headerRight?: ReactNode
+  toolbar?: ReactNode
+  footer?: ReactNode
 }
 
+export const VlPanel = forwardRef<HTMLElement, VlPanelProps>(function VlPanel(
+  {
+    title,
+    badge,
+    badgeTone = 'secondary',
+    hideHeader = false,
+    scrollable = true,
+    padded = false,
+    headerBorder = false,
+    surface = 'surface',
+    headerRight,
+    toolbar,
+    footer,
+    children,
+    className = '',
+    ...rest
+  },
+  ref,
+) {
+  const showHeader = !hideHeader && Boolean(title || badge || headerRight)
+  return (
+    <section
+      ref={ref}
+      className={`vl-panel shape-rect surf-${surface} ${className}`.trim()}
+      {...rest}
+    >
+      {showHeader && (
+        <div className={`vl-panel-header shape-rect${headerBorder ? ' bordered' : ''}`}>
+          <span className="vl-panel-title">{title}</span>
+          <div className="vl-panel-header-right">
+            {headerRight !== undefined
+              ? headerRight
+              : badge && (
+                  <VlBadge tone={badgeTone} size="xs">
+                    {badge}
+                  </VlBadge>
+                )}
+          </div>
+        </div>
+      )}
+
+      {toolbar}
+
+      {scrollable ? (
+        <VlScrollArea className="vl-panel-scroll">
+          <div className={padded ? 'vl-panel-padded' : undefined}>{children}</div>
+        </VlScrollArea>
+      ) : (
+        <div className={`vl-panel-static${padded ? ' vl-panel-padded' : ''}`}>{children}</div>
+      )}
+
+      {footer}
+    </section>
+  )
+})
+
+// ─── VlWorkbenchShell (1:1 Vue Parity) ───────────────────────────────
 export interface VlWorkbenchShellProps {
-  titleBar?: ReactNode
+  isMobile?: boolean
+  mobileDrawerOpen?: boolean
+  onMobileDrawerOpenChange?: (open: boolean) => void
+  mobileDrawerFullScreen?: boolean
+  mobileDrawerDisabled?: boolean
+  mobileDrawerCornerRadius?: number
+  mobileDockProgress?: number
+  mobileOverlayProgress?: number
+  mobileBackProgress?: number
+  dualMode?: boolean
+  leftVisible?: boolean
+  rightVisible?: boolean
+  leftWidth?: number
+  rightWidth?: number
+  onLeftWidthChange?: (w: number) => void
+  onRightWidthChange?: (w: number) => void
+  dualSideRatio?: number
+  onDualSideRatioChange?: (ratio: number) => void
+  hasLeft?: boolean
+  hasRight?: boolean
+  titlebar?: ReactNode
+  statusbar?: ReactNode
+  activity?: ReactNode
+  /** Alias for `activity` */
   activityBar?: ReactNode
+  left?: ReactNode
+  /** Alias for `left` */
   sidebar?: ReactNode
-  rightPanel?: ReactNode
-  statusBar?: ReactNode
-  children: ReactNode
+  center?: ReactNode
+  right?: ReactNode
+  /** Alias for `right` */
+  inspector?: ReactNode
+  mobileDrawer?: ReactNode
+  mobileDrawerBackdrop?: ReactNode
+  mobileDock?: ReactNode
+  mobileOverlay?: ReactNode
+  children?: ReactNode
   className?: string
+  style?: CSSProperties
 }
 
 export function VlWorkbenchShell({
-  titleBar,
+  isMobile = false,
+  mobileDrawerOpen = false,
+  onMobileDrawerOpenChange,
+  mobileDrawerFullScreen = false,
+  mobileDrawerDisabled = false,
+  mobileDrawerCornerRadius = 0,
+  mobileDockProgress = 0,
+  mobileOverlayProgress = 0,
+  mobileBackProgress = 0,
+  dualMode = false,
+  leftVisible = true,
+  rightVisible = false,
+  leftWidth = 288,
+  rightWidth = 288,
+  onLeftWidthChange,
+  onRightWidthChange,
+  dualSideRatio = 0.4,
+  onDualSideRatioChange,
+  hasLeft,
+  hasRight,
+  titlebar,
+  statusbar,
+  activity,
   activityBar,
+  left,
   sidebar,
-  rightPanel,
-  statusBar,
+  center,
+  right,
+  inspector,
+  mobileDrawer,
+  mobileDrawerBackdrop,
+  mobileDock,
+  mobileOverlay,
   children,
   className = '',
+  style,
 }: VlWorkbenchShellProps) {
+  const resolvedActivity = activity ?? activityBar
+  const resolvedLeft = left ?? sidebar
+  const resolvedCenter = center ?? children
+  const resolvedRight = right ?? inspector
+  const resolvedHasLeft = hasLeft ?? resolvedLeft !== undefined
+  const resolvedHasRight = hasRight ?? resolvedRight !== undefined
+
+  if (isMobile) {
+    const p = Math.max(0, Math.min(1, mobileDockProgress))
+    const recessStyle: CSSProperties =
+      p > 0.001 && !prefersReducedMotion()
+        ? {
+            transform: `scale(${(1 - 0.06 * p).toFixed(4)})`,
+            borderRadius: `${(16 * p).toFixed(1)}px`,
+            boxShadow: `0 12px 32px rgba(0, 0, 0, ${(0.18 * p).toFixed(3)})`,
+          }
+        : {}
+
+    return (
+      <VlPushDrawer
+        open={mobileDrawerOpen}
+        onOpenChange={onMobileDrawerOpenChange}
+        fullScreen={mobileDrawerFullScreen}
+        disabled={mobileDrawerDisabled}
+        contentCornerRadius={mobileDrawerCornerRadius}
+        overlayParallaxProgress={mobileOverlayProgress}
+        backProgress={mobileBackProgress}
+        drawerBackdrop={mobileDrawerBackdrop}
+        drawer={mobileDrawer}
+        overlay={mobileOverlay}
+        className={className}
+        style={style}
+      >
+        <div className={`vl-wb-mobile-stage-outer${p > 0.001 ? ' recessed' : ''}`}>
+          <div className="vl-wb-mobile-recess vl-motion-shadow" style={recessStyle}>
+            {titlebar}
+            <div className="vl-wb-mobile-host shape-rect">{resolvedCenter}</div>
+          </div>
+          {mobileDock}
+        </div>
+      </VlPushDrawer>
+    )
+  }
+
   return (
-    <div
-      className={className}
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        width: '100%',
-        height: '100%',
-        minHeight: 0,
-        background: 'var(--bg-base)',
-      }}
-    >
-      {titleBar}
-      <div style={{ display: 'flex', flex: 1, minHeight: 0, minWidth: 0 }}>
-        {activityBar}
-        {sidebar}
-        <main style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-          {children}
-        </main>
-        {rightPanel}
-      </div>
-      {statusBar}
-    </div>
+    <VlMotionOverlay className={`vl-wb-shell shape-rect ${className}`.trim()} style={style}>
+      {titlebar}
+
+      <VlSplitPane
+        activity={resolvedActivity}
+        left={resolvedLeft}
+        center={resolvedCenter}
+        right={resolvedRight}
+        leftVisible={leftVisible}
+        rightVisible={rightVisible}
+        leftWidth={leftWidth}
+        rightWidth={rightWidth}
+        onLeftWidthChange={onLeftWidthChange}
+        onRightWidthChange={onRightWidthChange}
+        dualMode={dualMode}
+        dualSideRatio={dualSideRatio}
+        onDualSideRatioChange={onDualSideRatioChange}
+        hasLeft={resolvedHasLeft}
+        hasRight={resolvedHasRight}
+      />
+
+      {statusbar}
+    </VlMotionOverlay>
   )
 }
 
-// ─── Collapse, Accordion, PullRefresh, SnapPager, TransitionSwitcher ─
+// ─── VlCollapse & VlAccordion (1:1 Vue Parity) ───────────────────────
 export function VlCollapse({
   open,
+  maintainState = true,
+  durationMs = 320,
   children,
   className = '',
 }: {
   open: boolean
+  maintainState?: boolean
+  durationMs?: number
   children: ReactNode
   className?: string
 }) {
+  const [animating, setAnimating] = useState(false)
+  const [rendered, setRendered] = useState(open || maintainState)
+  const firstRenderRef = useRef(true)
+
+  useEffect(() => {
+    if (firstRenderRef.current) {
+      firstRenderRef.current = false
+      return
+    }
+    if (open) setRendered(true)
+    setAnimating(true)
+    const delay = prefersReducedMotion() ? 160 : durationMs + 20
+    const timer = setTimeout(() => {
+      setAnimating(false)
+      if (!open && !maintainState) setRendered(false)
+    }, delay)
+    return () => clearTimeout(timer)
+  }, [open, maintainState, durationMs])
+
   return (
-    <div className={`vl-collapse${open ? ' is-open' : ''} ${className}`.trim()} aria-hidden={!open}>
-      <div className="vl-collapse-inner">{open && children}</div>
+    <div
+      className={`vl-collapse${open ? ' is-open' : ''}${animating ? ' is-animating' : ''} ${className}`.trim()}
+      style={{ ['--vl-collapse-ms' as string]: `${durationMs}ms` }}
+      aria-hidden={!open || undefined}
+    >
+      <div className="vl-collapse-inner">
+        {rendered && <div className="vl-collapse-content">{children}</div>}
+      </div>
     </div>
   )
 }
 
 export interface VlAccordionProps {
-  title: string
-  defaultOpen?: boolean
   open?: boolean
   onOpenChange?: (open: boolean) => void
-  trailing?: ReactNode
-  children: ReactNode
+  defaultOpen?: boolean
+  title: string
+  count?: string | number
+  icon?: IconName
+  bordered?: boolean
+  surface?: 'surface' | 'elevated' | 'transparent'
+  headerPadding?: string
+  maintainState?: boolean
+  headerRight?: ReactNode
+  children?: ReactNode
   className?: string
 }
 
 export function VlAccordion({
-  title,
-  defaultOpen = false,
   open: controlledOpen,
   onOpenChange,
-  trailing,
+  defaultOpen = false,
+  title,
+  count,
+  icon,
+  bordered = false,
+  surface = 'surface',
+  headerPadding,
+  maintainState = true,
+  headerRight,
   children,
   className = '',
 }: VlAccordionProps) {
-  const [innerOpen, setInnerOpen] = useState(defaultOpen)
-  const isOpen = controlledOpen ?? innerOpen
-  const toggle = () => {
-    const next = !isOpen
-    setInnerOpen(next)
-    onOpenChange?.(next)
-  }
-  return (
-    <div className={className} style={{ borderBottom: '1px solid var(--divider-hairline)' }}>
-      <button
-        type="button"
-        aria-expanded={isOpen}
-        onClick={toggle}
-        style={{
-          width: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '10px 4px',
-          border: 'none',
-          background: 'transparent',
-          color: 'var(--text-primary)',
-          fontSize: 13.5,
-          fontWeight: 600,
-          cursor: 'pointer',
-        }}
-      >
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <VlIcon name={isOpen ? 'chevron-down' : 'chevron-right'} size={14} />
-          <span>{title}</span>
-        </span>
-        {trailing}
-      </button>
-      {isOpen && <div style={{ paddingBottom: 12 }}>{children}</div>}
-    </div>
-  )
-}
-
-export function VlPullRefresh({
-  refreshing = false,
-  threshold = 64,
-  onRefresh,
-  children,
-  className = '',
-}: {
-  refreshing?: boolean
-  threshold?: number
-  onRefresh?: () => void
-  children: ReactNode
-  className?: string
-}) {
-  const [pullY, setPullY] = useState(0)
-  const hostRef = useRef<HTMLDivElement | null>(null)
-  const startYRef = useRef<number | null>(null)
-
-  const onDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (refreshing) return
-    if (hostRef.current && hostRef.current.scrollTop > 0) return
-    startYRef.current = e.clientY
-  }
-
-  const onMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (startYRef.current === null || refreshing) return
-    const dy = e.clientY - startYRef.current
-    if (dy <= 0) {
-      setPullY(0)
-      return
-    }
-    setPullY(vlRubberBand(dy * 0.55, threshold * 1.4, 0.55))
-  }
-
-  const onUp = () => {
-    if (startYRef.current === null) return
-    startYRef.current = null
-    if (pullY >= threshold * 0.8) {
-      onRefresh?.()
-    }
-    setPullY(0)
-  }
-
-  const indicatorH = refreshing ? 38 : pullY
-
-  return (
-    <div
-      ref={hostRef}
-      className={`vl-pull-refresh ${className}`.trim()}
-      data-refreshing={refreshing || undefined}
-      onPointerDown={onDown}
-      onPointerMove={onMove}
-      onPointerUp={onUp}
-      onPointerCancel={onUp}
-      onDoubleClick={() => onRefresh?.()}
-    >
-      {indicatorH > 4 && (
-        <div className="vl-pull-indicator" style={{ height: indicatorH }}>
-          <VlIcon
-            name="refresh"
-            size={16}
-            spin={refreshing}
-            style={{
-              color: 'var(--accent-primary-text)',
-              transform: refreshing ? undefined : `rotate(${Math.round((pullY / threshold) * 240)}deg)`,
-            }}
-          />
-        </div>
-      )}
-      {children}
-    </div>
-  )
-}
-
-export function VlSnapPager({
-  activeIndex,
-  onIndexChange,
-  children,
-  className = '',
-}: {
-  activeIndex?: number
-  onIndexChange?: (index: number) => void
-  children: ReactNode
-  className?: string
-}) {
-  const ref = useRef<HTMLDivElement | null>(null)
+  const [internalOpen, setInternalOpen] = useState(controlledOpen ?? defaultOpen)
+  const isOpen = controlledOpen !== undefined ? controlledOpen : internalOpen
 
   useEffect(() => {
-    if (activeIndex === undefined || !ref.current) return
-    const el = ref.current
-    const targetLeft = activeIndex * el.clientWidth
-    if (Math.abs(el.scrollLeft - targetLeft) > 4 && typeof el.scrollTo === 'function') {
-      el.scrollTo({ left: targetLeft, behavior: 'smooth' })
-    }
-  }, [activeIndex])
+    if (typeof controlledOpen === 'boolean') setInternalOpen(controlledOpen)
+  }, [controlledOpen])
+
+  const toggle = () => {
+    const next = !isOpen
+    if (controlledOpen === undefined) setInternalOpen(next)
+    onOpenChange?.(next)
+  }
 
   return (
     <div
-      ref={ref}
-      className={`vl-snap-pager ${className}`.trim()}
-      onScroll={(e) => {
-        if (!onIndexChange) return
-        const el = e.currentTarget
-        if (el.clientWidth <= 0) return
-        const idx = Math.round(el.scrollLeft / el.clientWidth)
-        if (idx !== activeIndex) onIndexChange(idx)
-      }}
+      className={`vl-accordion shape-rect surf-${surface}${bordered ? ' bordered' : ''} ${className}`.trim()}
     >
-      {children}
+      <button
+        type="button"
+        className="vl-accordion-head shape-rect"
+        style={headerPadding ? { padding: headerPadding } : undefined}
+        aria-expanded={isOpen}
+        onClick={toggle}
+      >
+        <span className={`vl-accordion-chevron${isOpen ? ' rotated' : ''}`}>
+          <VlIcon name="chevron-right" size={13} />
+        </span>
+        {icon && <VlIcon name={icon} size={14} className="vl-accordion-icon" />}
+        <span className="vl-accordion-title">{title}</span>
+        {headerRight !== undefined
+          ? headerRight
+          : count !== undefined && <span className="vl-accordion-count shape-pill">{count}</span>}
+      </button>
+
+      <VlCollapse open={isOpen} maintainState={maintainState}>
+        <div className="vl-accordion-content">{children}</div>
+      </VlCollapse>
     </div>
   )
 }
 
-export type VlTransitionVariant = 'fade' | 'slide-h' | 'slide-v' | 'none'
+// ─── VlTransitionSwitcher ────────────────────────────────────────────
+export type VlTransitionVariant =
+  | 'fade-through'
+  | 'fadeThrough'
+  | 'panel-fade'
+  | 'panelFade'
+  | 'slide-fade-v'
+  | 'slideFadeV'
+  | 'slide-fade-h'
+  | 'slideFadeH'
+  | 'fade'
+  | 'slide-h'
+  | 'slide-v'
+  | 'none'
 
 export function VlTransitionSwitcher({
   activeKey,
-  variant = 'fade',
+  variant = 'fade-through',
   children,
   className = '',
 }: {
-  activeKey: string | number
+  activeKey?: string | number
   variant?: VlTransitionVariant
+  direction?: 1 | -1
   children: ReactNode
   className?: string
 }) {
+  const animClass = (() => {
+    if (variant === 'none' || prefersReducedMotion()) return ''
+    if (variant === 'panel-fade' || variant === 'panelFade') return 'vl-ts-view-panel-fade'
+    if (variant === 'slide-fade-v' || variant === 'slideFadeV' || variant === 'slide-v') {
+      return 'vl-ts-view-slide-v'
+    }
+    if (variant === 'slide-fade-h' || variant === 'slideFadeH' || variant === 'slide-h') {
+      return 'vl-ts-view-slide-h'
+    }
+    return 'vl-ts-view-fade-through'
+  })()
+
   return (
-    <div
-      key={activeKey}
-      data-transition={variant}
-      className={`vl-transition-view tr-${variant} ${className}`.trim()}
-    >
-      {children}
+    <div className={`vl-transition-switcher ${className}`.trim()}>
+      <div key={activeKey} data-transition={variant} className={animClass}>
+        {children}
+      </div>
     </div>
   )
 }
@@ -520,7 +488,13 @@ export interface VlFlipScopeContext {
 const FlipScopeContext = createContext<VlFlipScopeContext | null>(null)
 export const VL_FLIP_SCOPE_KEY = FlipScopeContext
 
-export function VlFlipListScope({ children, className = '' }: { children: ReactNode; className?: string }) {
+export function VlFlipListScope({
+  children,
+  className = '',
+}: {
+  children: ReactNode
+  className?: string
+}) {
   const ctx: VlFlipScopeContext = { register: () => {} }
   return (
     <FlipScopeContext.Provider value={ctx}>
@@ -547,7 +521,13 @@ export function VlFlipListTile({
 }
 
 // ─── Gesture Ignore Zones ────────────────────────────────────────────
-export function VlGestureIgnoreZone({ children, className = '' }: { children: ReactNode; className?: string }) {
+export function VlGestureIgnoreZone({
+  children,
+  className = '',
+}: {
+  children: ReactNode
+  className?: string
+}) {
   return (
     <div data-vl-gesture-ignore="true" data-no-drawer-gesture="" className={className}>
       {children}
@@ -555,7 +535,13 @@ export function VlGestureIgnoreZone({ children, className = '' }: { children: Re
   )
 }
 
-export function VlHeaderDragIgnoreZone({ children, className = '' }: { children: ReactNode; className?: string }) {
+export function VlHeaderDragIgnoreZone({
+  children,
+  className = '',
+}: {
+  children: ReactNode
+  className?: string
+}) {
   return (
     <div data-vl-header-drag-ignore="true" data-no-header-drag="" className={className}>
       {children}
@@ -632,15 +618,9 @@ export function VlDashboardCardFrame({
   className?: string
 }) {
   return (
-    <div className={`vl-card ${className}`.trim()} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {(title || trailing) && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          {title && <strong style={{ fontSize: 14 }}>{title}</strong>}
-          {trailing}
-        </div>
-      )}
+    <VlCard title={title} extra={trailing} className={className}>
       {children}
-    </div>
+    </VlCard>
   )
 }
 
@@ -877,7 +857,13 @@ export function VlGroupSectionBar({
   )
 }
 
-export function VlContextBar({ children, className = '' }: { children: ReactNode; className?: string }) {
+export function VlContextBar({
+  children,
+  className = '',
+}: {
+  children: ReactNode
+  className?: string
+}) {
   return (
     <div
       className={className}
@@ -909,7 +895,13 @@ export function VlFieldLabel({
   return (
     <div
       className={className}
-      style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}
+      style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        fontSize: 12.5,
+        fontWeight: 600,
+        marginBottom: 4,
+      }}
     >
       <span>
         {label}
@@ -1026,7 +1018,14 @@ export function VlTimelineEntryRow({
         cursor: onClick ? 'pointer' : 'default',
       }}
     >
-      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--accent-info-text)', minWidth: 42 }}>
+      <span
+        style={{
+          fontFamily: 'var(--font-mono)',
+          fontSize: 12,
+          color: 'var(--accent-info-text)',
+          minWidth: 42,
+        }}
+      >
         {time}
       </span>
       <div style={{ flex: 1, minWidth: 0 }}>

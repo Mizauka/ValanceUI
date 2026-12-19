@@ -6,13 +6,21 @@ export interface VlMotionOverlayContext {
   setActive: (active: boolean) => void
   /** Allocate a monotonically rising local z-index for elastic press/drag promotion. */
   promote: () => number
+  /** Stage DOM element inside the enclosing VlMotionOverlay (mirrors Vue provideMotionOverlay). */
+  stageEl: HTMLElement | null
 }
 
 let fallbackZ = 500
 
 const MotionOverlayContext = createContext<VlMotionOverlayContext | null>(null)
 
-export function MotionOverlayProvider({ children }: { children: ReactNode }) {
+export function MotionOverlayProvider({
+  children,
+  stageEl = null,
+}: {
+  children: ReactNode
+  stageEl?: HTMLElement | null
+}) {
   const [active, setActive] = useState(false)
   const zCounterRef = useRef(500)
 
@@ -30,8 +38,8 @@ export function MotionOverlayProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<VlMotionOverlayContext>(
-    () => ({ active, trigger, setActive, promote }),
-    [active, trigger, promote],
+    () => ({ active, trigger, setActive, promote, stageEl }),
+    [active, trigger, promote, stageEl],
   )
 
   return <MotionOverlayContext.Provider value={value}>{children}</MotionOverlayContext.Provider>
@@ -49,5 +57,6 @@ export function useMotionOverlay(): VlMotionOverlayContext {
       if (fallbackZ > 850) fallbackZ = 501
       return fallbackZ
     },
+    stageEl: null,
   }
 }

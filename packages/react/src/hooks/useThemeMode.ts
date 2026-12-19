@@ -373,8 +373,20 @@ export function useThemeMode(options?: ThemeModeOptions) {
     effectiveMonetSeed,
     surfaceMode: snap.surfaceMode,
     activePalette,
-    activeLightBgHex: activePalette.light.surfaces.base,
-    activeDarkBgHex: activePalette.dark.surfaces.base,
+    activeLightBgHex:
+      snap.surfaceMode !== 'monet'
+        ? '#FFFFFF'
+        : snap.paletteId === 'valance'
+          ? '#FDFCF9'
+          : activePalette.light.surfaces.base,
+    activeDarkBgHex:
+      snap.surfaceMode === 'oled'
+        ? '#000000'
+        : snap.surfaceMode === 'simple'
+          ? '#141414'
+          : snap.paletteId === 'valance'
+            ? '#273033'
+            : activePalette.dark.surfaces.base,
     setThemePreference: (pref: ThemePreference, event?: MouseEvent) =>
       runRipple(() => commitPreference(pref, true), event),
     setAccentScheme: (scheme: AccentScheme, event?: MouseEvent) =>

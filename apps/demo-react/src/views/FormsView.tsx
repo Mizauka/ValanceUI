@@ -1,13 +1,12 @@
-import { useState } from 'react'
+import './FormsView.css'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  VlBadge,
   VlButton,
   VlCalendar,
   VlCard,
   VlCheckbox,
   VlDatePicker,
   VlDateTimePicker,
-  VlFieldLabel,
   VlFileDropzone,
   VlInput,
   VlRadioGroup,
@@ -23,214 +22,327 @@ import {
 } from '@mizauka/valance-ui-react'
 import { useDemoI18n } from '../i18n'
 
-export function FormsView() {
+export default function FormsView() {
   const { t } = useDemoI18n()
   const toast = useToast()
 
-  const [name, setName] = useState('Estradiol Valerate')
+  const [name, setName] = useState('Valence Workbench')
   const [search, setSearch] = useState('')
-  const [route, setRoute] = useState('im')
-  const [model, setModel] = useState('two_compartment')
-  const [tags, setTags] = useState<string[]>(t.forms.defaultTags)
+  const [errorInput, setErrorInput] = useState('')
   const [bio, setBio] = useState(t.forms.defaultBio)
+  const [routeMethod, setRouteMethod] = useState('im')
+  const [modelMethod, setModelMethod] = useState('two_compartment')
+  const [pickedDate, setPickedDate] = useState('2026-11-26')
+  const [pickedTime, setPickedTime] = useState('14:35')
+  const [inlineClock24, setInlineClock24] = useState('20:45')
+  const [inlineClock12, setInlineClock12] = useState('09:15')
+  const [pickedDateTime, setPickedDateTime] = useState('2026-11-26T20:45')
+  const [formTags, setFormTags] = useState<string[]>(() => [...t.forms.defaultTags])
 
-  const [sw1, setSw1] = useState(true)
-  const [sw2, setSw2] = useState(false)
-  const [ck1, setCk1] = useState(true)
-  const [ck2, setCk2] = useState(false)
-  const [radio, setRadio] = useState('ou')
-  const [weight, setWeight] = useState(58)
-  const [split, setSplit] = useState(65)
+  const prevDefaultBioRef = useRef(t.forms.defaultBio)
+  const prevDefaultTagsRef = useRef(t.forms.defaultTags)
 
-  const [date, setDate] = useState('2026-12-20')
-  const [time, setTime] = useState('09:30')
-  const [time12, setTime12] = useState('21:15')
-  const [dateTime, setDateTime] = useState('2026-12-20T09:30')
+  useEffect(() => {
+    const prev = prevDefaultBioRef.current
+    const next = t.forms.defaultBio
+    if (prev !== next) {
+      setBio((cur) => (cur === prev ? next : cur))
+      prevDefaultBioRef.current = next
+    }
+  }, [t.forms.defaultBio])
 
-  const routeOptions: SelectOption[] = [
-    { value: 'oral', label: t.forms.routes.oral.label, description: t.forms.routes.oral.description },
-    { value: 'sublingual', label: t.forms.routes.sublingual.label, description: t.forms.routes.sublingual.description },
-    { value: 'im', label: t.forms.routes.im.label, description: t.forms.routes.im.description },
-    { value: 'gel', label: t.forms.routes.gel.label, description: t.forms.routes.gel.description },
-  ]
+  useEffect(() => {
+    const prev = prevDefaultTagsRef.current
+    const next = t.forms.defaultTags
+    if (prev !== next) {
+      setFormTags((cur) =>
+        cur.length === prev.length && cur.every((v, i) => v === prev[i]) ? [...next] : cur,
+      )
+      prevDefaultTagsRef.current = next
+    }
+  }, [t.forms.defaultTags])
 
-  const modelOptions: SelectOption[] = [
-    { value: 'one_compartment', label: t.forms.models.one_compartment.label },
-    { value: 'two_compartment', label: t.forms.models.two_compartment.label },
-    { value: 'three_compartment', label: t.forms.models.three_compartment.label },
-    { value: 'ou_kalman', label: t.forms.models.ou_kalman.label },
-  ]
+  const [switchA, setSwitchA] = useState(true)
+  const [switchB, setSwitchB] = useState(false)
+  const [checkA, setCheckA] = useState(true)
+  const [checkB, setCheckB] = useState(false)
+  const [checkIndet, setCheckIndet] = useState(true)
+  const [radioVal, setRadioVal] = useState<'ou' | 'ratio'>('ou')
+  const [weightSlider, setWeightSlider] = useState(62)
+  const [ratioSlider, setRatioSlider] = useState(40)
 
-  const radioOptions: RadioOption[] = [
-    { value: 'ou', label: t.forms.radios.ou.label, description: t.forms.radios.ou.description },
-    { value: 'linear', label: t.forms.radios.linear.label, description: t.forms.radios.linear.description },
-  ]
+  const routeOptions = useMemo<SelectOption[]>(
+    () => [
+      {
+        value: 'oral',
+        label: t.forms.routes.oral.label,
+        description: t.forms.routes.oral.description,
+        icon: 'pill',
+        badge: t.forms.routes.oral.badge,
+      },
+      {
+        value: 'sublingual',
+        label: t.forms.routes.sublingual.label,
+        description: t.forms.routes.sublingual.description,
+        icon: 'sparkles',
+        badge: t.forms.routes.sublingual.badge,
+      },
+      {
+        value: 'im',
+        label: t.forms.routes.im.label,
+        description: t.forms.routes.im.description,
+        icon: 'curve',
+        badge: t.forms.routes.im.badge,
+      },
+      {
+        value: 'gel',
+        label: t.forms.routes.gel.label,
+        description: t.forms.routes.gel.description,
+        icon: 'flask',
+      },
+    ],
+    [t],
+  )
+
+  const modelOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: 'one_compartment', label: t.forms.models.one_compartment.label, badge: '1C' },
+      { value: 'two_compartment', label: t.forms.models.two_compartment.label, badge: '2C' },
+      { value: 'three_compartment', label: t.forms.models.three_compartment.label, badge: '3C' },
+      { value: 'ou_kalman', label: t.forms.models.ou_kalman.label, badge: 'ML' },
+    ],
+    [t],
+  )
+
+  const radioOptions = useMemo<RadioOption<'ou' | 'ratio'>[]>(
+    () => [
+      {
+        value: 'ou',
+        label: t.forms.radios.ou.label,
+        description: t.forms.radios.ou.description,
+      },
+      {
+        value: 'ratio',
+        label: t.forms.radios.linear.label,
+        description: t.forms.radios.linear.description,
+      },
+    ],
+    [t],
+  )
+
+  const submitForm = () => {
+    if (!name.trim()) {
+      toast.error(t.forms.toasts.emptyName)
+      return
+    }
+    toast.success(t.forms.toasts.submitted(name, pickedDate, pickedTime))
+  }
 
   return (
-    <div className="demo-view">
-      <div className="demo-grid-2">
-        <VlCard className="demo-col" style={{ gap: 12 }}>
-          <div className="demo-section-title" style={{ marginBottom: 0 }}>
-            <span>{t.forms.card1Title}</span>
-            <VlBadge tone="secondary">{t.forms.card1Subtitle}</VlBadge>
-          </div>
-
-          <div>
-            <VlFieldLabel label={t.forms.rectInputLabel} hint={t.forms.rectInputHint} />
+    <div className="v-forms">
+      <div className="two-col">
+        {/* Self-Drawn Text Inputs & Custom Select */}
+        <VlCard
+          title={t.forms.card1Title}
+          subtitle={t.forms.card1Subtitle}
+          accentSide="left"
+          accentTone="primary"
+        >
+          <div className="form-stack">
             <VlInput
               value={name}
               onChange={setName}
-              clearable
+              label={t.forms.rectInputLabel}
               placeholder={t.forms.rectInputPlaceholder}
+              clearable
+              hint={t.forms.rectInputHint}
             />
-          </div>
 
-          <div>
-            <VlFieldLabel label={t.forms.pillSearchLabel} />
             <VlInput
               value={search}
               onChange={setSearch}
               shape="pill"
               prefixIcon="search"
-              clearable
+              label={t.forms.pillSearchLabel}
               placeholder={t.forms.pillSearchPlaceholder}
+              clearable
             />
-          </div>
 
-          <div>
-            <VlFieldLabel label={t.forms.selectRouteLabel} />
-            <VlSelect value={route} options={routeOptions} onChange={setRoute} />
-          </div>
+            <VlSelect
+              value={routeMethod}
+              onChange={setRouteMethod}
+              label={t.forms.selectRouteLabel}
+              options={routeOptions}
+            />
 
-          <div>
-            <VlFieldLabel label={t.forms.searchableSelectLabel} />
-            <VlSelect value={model} options={modelOptions} searchable onChange={setModel} />
-          </div>
+            <VlSelect
+              value={modelMethod}
+              onChange={setModelMethod}
+              searchable
+              label={t.forms.searchableSelectLabel}
+              options={modelOptions}
+            />
 
-          <div>
-            <VlFieldLabel label={t.forms.tagInputLabel} hint={t.forms.tagInputHint} />
-            <VlTagInput value={tags} onChange={setTags} />
-          </div>
+            <VlTagInput
+              value={formTags}
+              onChange={setFormTags}
+              label={t.forms.tagInputLabel}
+              hint={t.forms.tagInputHint}
+            />
 
-          <div>
-            <VlFieldLabel label={t.forms.textareaLabel} />
-            <VlTextarea value={bio} rows={3} onChange={setBio} />
+            <VlInput
+              value={errorInput}
+              onChange={setErrorInput}
+              label={t.forms.errorInputLabel}
+              placeholder={t.forms.errorInputPlaceholder}
+              error={errorInput.trim() ? '' : t.forms.errorInputMessage}
+            />
+
+            <VlTextarea
+              value={bio}
+              onChange={setBio}
+              label={t.forms.textareaLabel}
+              maxLength={120}
+              showCount
+              rows={3}
+            />
           </div>
         </VlCard>
 
-        <VlCard className="demo-col" style={{ gap: 14 }}>
-          <div className="demo-section-title" style={{ marginBottom: 0 }}>
-            {t.forms.card2Title}
+        {/* Switch / Checkbox / Radio / File Dropzone */}
+        <VlCard title={t.forms.card2Title} accentSide="left" accentTone="secondary">
+          <div className="form-stack">
+            <VlSwitch
+              checked={switchA}
+              onChange={setSwitchA}
+              label={t.forms.switch1Label}
+              description={t.forms.switch1Desc}
+            />
+            <VlSwitch
+              checked={switchB}
+              onChange={setSwitchB}
+              tone="secondary"
+              label={t.forms.switch2Label}
+              description={t.forms.switch2Desc}
+            />
+
+            <div className="divider-line" />
+
+            <VlCheckbox checked={checkA} onChange={setCheckA} label={t.forms.checkRegex} />
+            <VlCheckbox
+              checked={checkB}
+              onChange={setCheckB}
+              tone="secondary"
+              label={t.forms.checkAutoCollapse}
+            />
+            <VlCheckbox
+              checked={checkIndet}
+              onChange={setCheckIndet}
+              indeterminate
+              label={t.forms.checkIndet}
+            />
+
+            <div className="divider-line" />
+
+            <VlRadioGroup
+              value={radioVal}
+              onChange={setRadioVal}
+              variant="card"
+              options={radioOptions}
+            />
+
+            <VlSlider
+              value={weightSlider}
+              onChange={setWeightSlider}
+              min={35}
+              max={120}
+              label={t.forms.weightLabel}
+              unit=" kg"
+            />
+            <VlSlider
+              value={ratioSlider}
+              onChange={setRatioSlider}
+              min={20}
+              max={65}
+              tone="secondary"
+              label={t.forms.splitLabel}
+              unit="%"
+            />
+
+            <VlFileDropzone
+              title={t.forms.dropTitle}
+              subtitle={t.forms.dropSubtitle}
+              onSelect={(files) => toast.info(t.forms.toasts.filesSelected(files.length))}
+            />
+
+            <VlButton variant="primary" icon="check" block onClick={submitForm}>
+              {t.forms.submitBtn}
+            </VlButton>
           </div>
-
-          <VlSwitch
-            checked={sw1}
-            onChange={setSw1}
-            size="md"
-            label={t.forms.switch1Label}
-            description={t.forms.switch1Desc}
-          />
-
-          <VlSwitch
-            checked={sw2}
-            onChange={setSw2}
-            size="sm"
-            tone="secondary"
-            label={t.forms.switch2Label}
-            description={t.forms.switch2Desc}
-          />
-
-          <div className="demo-col" style={{ gap: 8 }}>
-            <VlCheckbox checked={ck1} onChange={setCk1} label={t.forms.checkRegex} />
-            <VlCheckbox checked={ck2} onChange={setCk2} label={t.forms.checkAutoCollapse} />
-            <VlCheckbox checked={false} indeterminate label={t.forms.checkIndet} />
-          </div>
-
-          <VlRadioGroup
-            value={radio}
-            options={radioOptions}
-            direction="vertical"
-            onChange={setRadio}
-          />
-
-          <VlSlider
-            label={t.forms.weightLabel}
-            value={weight}
-            min={35}
-            max={120}
-            unit=" kg"
-            showValue
-            onChange={setWeight}
-          />
-
-          <VlSlider
-            label={t.forms.splitLabel}
-            value={split}
-            min={0}
-            max={100}
-            unit="%"
-            tone="secondary"
-            showValue
-            onChange={setSplit}
-          />
-
-          <VlFileDropzone
-            multiple
-            label={t.forms.dropTitle}
-            hint={t.forms.dropSubtitle}
-            onFiles={(files) => toast.info(t.forms.toasts.filesSelected(files.length))}
-          />
-
-          <VlButton
-            variant="primary"
-            icon="check"
-            block
-            onClick={() => {
-              if (!name.trim()) {
-                toast.error(t.forms.toasts.emptyName)
-                return
-              }
-              toast.success(t.forms.toasts.submitted(name.trim(), date, time))
-            }}
-          >
-            {t.forms.submitBtn}
-          </VlButton>
         </VlCard>
       </div>
 
-      <VlCard className="demo-col" style={{ gap: 14 }}>
-        <div className="demo-section-title" style={{ marginBottom: 0 }}>
-          <span>{t.forms.card3Title}</span>
-          <VlBadge tone="primary">{t.forms.card3Subtitle}</VlBadge>
+      {/* Custom Drawn Calendar + Analog Clock Time Picker Showcase */}
+      <VlCard
+        title={t.forms.card3Title}
+        subtitle={t.forms.card3Subtitle}
+        accentSide="top"
+        accentTone="primary"
+      >
+        <div className="pickers-top-bar">
+          <VlDatePicker
+            value={pickedDate}
+            onChange={setPickedDate}
+            label={t.forms.datePickerLabel}
+            clearable
+          />
+          <VlTimePicker
+            value={pickedTime}
+            onChange={setPickedTime}
+            label={t.forms.timePickerLabel}
+          />
+          <VlDateTimePicker
+            value={pickedDateTime}
+            onChange={setPickedDateTime}
+            label={t.forms.dateTimePickerLabel}
+          />
         </div>
 
-        <div className="demo-grid-3">
-          <div>
-            <VlFieldLabel label={t.forms.datePickerLabel} />
-            <VlDatePicker value={date} onChange={setDate} clearable />
+        <div className="inline-pickers-grid">
+          <div className="picker-panel shape-rect">
+            <div className="picker-panel-head">
+              <strong>{t.forms.inlineCalendarTitle}</strong>
+              <code>{pickedDate}</code>
+            </div>
+            <VlCalendar value={pickedDate} onChange={setPickedDate} />
           </div>
-          <div>
-            <VlFieldLabel label={t.forms.timePickerLabel} />
-            <VlTimePicker value={time} onChange={setTime} />
-          </div>
-          <div>
-            <VlFieldLabel label={t.forms.dateTimePickerLabel} />
-            <VlDateTimePicker value={dateTime} onChange={setDateTime} />
-          </div>
-        </div>
 
-        <div className="demo-row" style={{ alignItems: 'flex-start', gap: 16 }}>
-          <div>
-            <VlFieldLabel label={t.forms.inlineCalendarTitle} />
-            <VlCalendar value={date} onChange={setDate} />
+          <div className="picker-panel shape-rect">
+            <div className="picker-panel-head">
+              <strong>{t.forms.dial24Title}</strong>
+              <code>{inlineClock24}</code>
+            </div>
+            <VlTimePicker
+              value={inlineClock24}
+              onChange={setInlineClock24}
+              inline
+              format="24h"
+              tone="primary"
+            />
           </div>
-          <div>
-            <VlFieldLabel label={t.forms.dial24Title} />
-            <VlTimePicker inline format="24h" value={time} onChange={setTime} />
-          </div>
-          <div>
-            <VlFieldLabel label={t.forms.dial12Title} />
-            <VlTimePicker inline format="12h" tone="secondary" value={time12} onChange={setTime12} />
+
+          <div className="picker-panel shape-rect">
+            <div className="picker-panel-head">
+              <strong>{t.forms.dial12Title}</strong>
+              <code>{inlineClock12}</code>
+            </div>
+            <VlTimePicker
+              value={inlineClock12}
+              onChange={setInlineClock12}
+              inline
+              format="12h"
+              tone="secondary"
+            />
           </div>
         </div>
       </VlCard>

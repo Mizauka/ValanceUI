@@ -5,18 +5,20 @@ import {
   useState,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
+  type RefObject,
 } from 'react'
 import { prefersReducedMotion } from '../styles/motion'
 import {
-  VL_SPRINGS,
   VlSpring,
   cancelSpringBatch,
   scheduleSpringBatch,
-  vlSaturate,
+  vlRubberBand,
   type VlSpringSpec,
 } from '../styles/vlSpring'
 
 export interface VlElasticMotion {
+  offsetX: number
+  offsetY: number
   scale: number
   tx: number
   ty: number
@@ -24,140 +26,361 @@ export interface VlElasticMotion {
 }
 
 export interface UseElasticPressOptions {
+  enabled?: boolean
   disabled?: boolean
+  maxSwell?: number
+  maxPull?: number
   pressScale?: number
   maxOffset?: number
   spring?: VlSpringSpec
+  applyTransform?: boolean
+  transformAlignment?: string
+  elevateWhileActive?: boolean
+  captureDrag?: boolean
+  onPressedChanged?: (pressed: boolean) => void
+  onMotionChanged?: (motion: VlElasticMotion) => void
   promoteZ?: () => number
 }
 
-export function useElasticPress(options?: UseElasticPressOptions) {
-  const disabled = options?.disabled ?? false
-  const pressScale = options?.pressScale ?? 0.965
-  const maxOffset = options?.maxOffset ?? 4.5
-  const springSpec = options?.spring ?? VL_SPRINGS.press
-  const promoteZ = options?.promoteZ
+const PRESS_SPRING: VlSpringSpec = { duration: 280, bounce: 0.22 }
+const TRACK_SPRING: VlSpringSpec = { duration: 90, bounce: 0.0 }
+const RELEASE_SPRING: VlSpringSpec = { duration: 380, bounce: 0.28 }
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v))
+}
+
+/**
+ * 1:1 React port of Valance's tactile 2D elastic press & out-of-bounds magnetic drag engine.
+ * Drives `el.style.transform` imperatively inside the shared VSync batch flush so 120/240Hz
+ * pointer motion triggers ZERO React re-renders per frame.
+ */
+export function useElasticPress<T extends HTMLElement = HTMLElement>(
+  elRefOrOptions?: RefObject<T | null> | UseElasticPressOptions,
+  maybeOptions?: UseElasticPressOptions,
+) {
+  const isRefArg =
+    elRefOrOptions != null && typeof elRefOrOptions === 'object' && 'current' in elRefOrOptions
+  const internalRef = useRef<T | null>(null)
+  const elRef = (isRefArg ? elRefOrOptions : internalRef) as RefObject<T | null>
+  const options: UseElasticPressOptions = (isRefArg ? maybeOptions : elRefOrOptions) ?? {}
 
   const [pressed, setPressed] = useState(false)
-  const [motion, setMotion] = useState<VlElasticMotion>({
-    scale: 1,
-    tx: 0,
-    ty: 0,
-    pressed: false,
-  })
-  const [activeZ, setActiveZ] = useState<number | undefined>(undefined)
+  const [hasActiveMotion, setHasActiveMotion] = useState(false)
 
-  const scaleSpringRef = useRef<VlSpring | null>(null)
-  const txSpringRef = useRef<VlSpring | null>(null)
-  const tySpringRef = useRef<VlSpring | null>(null)
-  const originRef = useRef<{ x: number; y: number } | null>(null)
-  const pressedRef = useRef(false)
+  const optRef = useRef(options)
+  optRef.current = options
+
+  const activePointerIdRef = useRef<number | null>(null)
+  const pointerTypeRef = useRef('mouse')
+  const pressDownXRef = useRef(0)
+  const pressDownYRef = useRef(0)
+  const measuredWRef = useRef(40)
+  const measuredHRef = useRef(40)
+  const dragAcceptedRef = useRef(false)
+  const holdReadyRef = useRef(false)
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const currentZRef = useRef<number | null>(null)
+  const domAppliedRef = useRef(false)
+  const hasActiveRef = useRef(false)
+
+  const springsRef = useRef<{
+    swell: VlSpring
+    followX: VlSpring
+    followY: VlSpring
+  } | null>(null)
+
+  const getEnabled = () => {
+    const o = optRef.current
+    if (o.disabled !== undefined) return !o.disabled
+    return o.enabled ?? true
+  }
+  const getMaxPull = () => optRef.current.maxPull ?? optRef.current.maxOffset ?? 12
+  const getApplyTransform = () => optRef.current.applyTransform ?? true
+  const getTransformAlignment = () => optRef.current.transformAlignment ?? 'center center'
+  const getElevateWhileActive = () => optRef.current.elevateWhileActive ?? true
+  const getCaptureDrag = () => optRef.current.captureDrag ?? true
+
+  const resolvedMaxSwell = () => {
+    const o = optRef.current
+    if (o.maxSwell !== undefined) return o.maxSwell
+    if (o.pressScale !== undefined && o.pressScale !== 1) return o.pressScale - 1
+    return clamp(7.5 / Math.max(38, measuredWRef.current), 0.03, 0.18)
+  }
+
+  const resolvedMaxPull = () => {
+    const shortest = Math.min(measuredWRef.current, measuredHRef.current)
+    return clamp(getMaxPull(), 4, Math.max(8, shortest * 0.42))
+  }
+
+  const clearDomTransform = useCallback(() => {
+    const el = elRef.current
+    if (!el || !domAppliedRef.current) return
+    el.style.transform = ''
+    el.style.willChange = ''
+    if (getElevateWhileActive()) {
+      el.style.zIndex = ''
+      el.style.position = ''
+    }
+    domAppliedRef.current = false
+  }, [elRef])
+
+  const flushMotionFrame = useCallback(() => {
+    const sp = springsRef.current
+    if (!sp) return
+    const s = sp.swell.value
+    const tx = sp.followX.value
+    const ty = sp.followY.value
+    const nextScale = clamp(1 + resolvedMaxSwell() * s, 0.88, 1.32)
+    const active =
+      activePointerIdRef.current !== null ||
+      Math.abs(s) >= 1e-4 ||
+      Math.abs(tx) >= 0.05 ||
+      Math.abs(ty) >= 0.05
+
+    const el = elRef.current
+    if (el && getEnabled() && getApplyTransform() && !prefersReducedMotion()) {
+      if (active) {
+        el.style.transformOrigin = getTransformAlignment()
+        el.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${nextScale.toFixed(4)})`
+        if (!domAppliedRef.current) {
+          el.style.willChange = 'transform'
+          if (getElevateWhileActive() && currentZRef.current !== null) {
+            el.style.position = 'relative'
+            el.style.zIndex = String(currentZRef.current)
+          }
+          domAppliedRef.current = true
+        } else if (getElevateWhileActive() && currentZRef.current !== null) {
+          el.style.zIndex = String(currentZRef.current)
+        }
+      } else {
+        currentZRef.current = null
+        clearDomTransform()
+      }
+    } else if (!active) {
+      currentZRef.current = null
+      clearDomTransform()
+    }
+
+    if (hasActiveRef.current !== active) {
+      hasActiveRef.current = active
+      setHasActiveMotion(active)
+    }
+
+    if (optRef.current.onMotionChanged) {
+      optRef.current.onMotionChanged({
+        offsetX: tx,
+        offsetY: ty,
+        tx,
+        ty,
+        scale: nextScale,
+        pressed: activePointerIdRef.current !== null,
+      })
+    }
+  }, [clearDomTransform, elRef])
+
+  const windowHandlersRef = useRef<{
+    move: (e: PointerEvent) => void
+    up: (e: PointerEvent) => void
+    cancel: (e: PointerEvent) => void
+    scroll: () => void
+  } | null>(null)
+
+  const clearHoldTimer = () => {
+    if (holdTimerRef.current !== null) {
+      clearTimeout(holdTimerRef.current)
+      holdTimerRef.current = null
+    }
+  }
+
+  const detachWindowListeners = useCallback(() => {
+    if (typeof window === 'undefined' || !windowHandlersRef.current) return
+    window.removeEventListener('pointermove', windowHandlersRef.current.move)
+    window.removeEventListener('pointerup', windowHandlersRef.current.up)
+    window.removeEventListener('pointercancel', windowHandlersRef.current.cancel)
+    window.removeEventListener('scroll', windowHandlersRef.current.scroll, true)
+  }, [])
+
+  const releasePointer = useCallback(
+    (animate: boolean) => {
+      if (activePointerIdRef.current === null) return
+      activePointerIdRef.current = null
+      dragAcceptedRef.current = false
+      holdReadyRef.current = false
+      clearHoldTimer()
+      detachWindowListeners()
+      setPressed(false)
+      optRef.current.onPressedChanged?.(false)
+
+      const sp = springsRef.current
+      if (!sp) return
+      if (!animate || prefersReducedMotion()) {
+        sp.swell.jumpTo(0)
+        sp.followX.jumpTo(0)
+        sp.followY.jumpTo(0)
+        flushMotionFrame()
+        return
+      }
+      const relSpec = optRef.current.spring ?? RELEASE_SPRING
+      sp.swell.springTo(0, relSpec)
+      sp.followX.springTo(0, RELEASE_SPRING)
+      sp.followY.springTo(0, RELEASE_SPRING)
+      scheduleSpringBatch(flushMotionFrame)
+    },
+    [detachWindowListeners, flushMotionFrame],
+  )
 
   useEffect(() => {
-    const s = new VlSpring(1, { rest: 1e-3 })
-    const x = new VlSpring(0, { rest: 0.05 })
-    const y = new VlSpring(0, { rest: 0.05 })
-    scaleSpringRef.current = s
-    txSpringRef.current = x
-    tySpringRef.current = y
+    const swell = new VlSpring(0, { rest: 1e-3 })
+    const followX = new VlSpring(0, { rest: 0.12 })
+    const followY = new VlSpring(0, { rest: 0.12 })
+    springsRef.current = { swell, followX, followY }
 
-    const flush = () => {
-      const sv = s.value
-      const xv = x.value
-      const yv = y.value
-      setMotion({
-        scale: sv,
-        tx: xv,
-        ty: yv,
-        pressed: pressedRef.current,
-      })
-      if (!pressedRef.current && Math.abs(sv - 1) < 0.002 && Math.abs(xv) < 0.08 && Math.abs(yv) < 0.08) {
-        setActiveZ(undefined)
+    const req = () => scheduleSpringBatch(flushMotionFrame)
+    const u1 = swell.subscribe(req)
+    const u2 = followX.subscribe(req)
+    const u3 = followY.subscribe(req)
+
+    const onWindowScroll = () => {
+      if (!dragAcceptedRef.current && activePointerIdRef.current !== null && pointerTypeRef.current !== 'mouse') {
+        releasePointer(true)
       }
     }
 
-    const schedule = () => scheduleSpringBatch(flush)
-    const u1 = s.subscribe(schedule)
-    const u2 = x.subscribe(schedule)
-    const u3 = y.subscribe(schedule)
+    const onWindowPointerMove = (e: PointerEvent) => {
+      if (e.pointerId !== activePointerIdRef.current) return
+      if (!getEnabled() || prefersReducedMotion()) return
+      const dx = e.clientX - pressDownXRef.current
+      const dy = e.clientY - pressDownYRef.current
+      const dist = Math.hypot(dx, dy)
+
+      if (getCaptureDrag() && !dragAcceptedRef.current) {
+        if (pointerTypeRef.current === 'mouse' || pointerTypeRef.current === 'pen') {
+          if (dist >= 2) {
+            dragAcceptedRef.current = true
+            window.getSelection?.()?.removeAllRanges()
+          }
+        } else if (holdReadyRef.current && dist >= 4) {
+          dragAcceptedRef.current = true
+        }
+      }
+
+      const limit = resolvedMaxPull()
+      const targetX = vlRubberBand(dx * 0.36, limit, 0.55)
+      const targetY = vlRubberBand(dy * 0.36, limit, 0.55)
+      followX.springTo(targetX, TRACK_SPRING)
+      followY.springTo(targetY, TRACK_SPRING)
+    }
+
+    const onWindowPointerUp = (e: PointerEvent) => {
+      if (e.pointerId !== activePointerIdRef.current) return
+      releasePointer(true)
+    }
+
+    const onWindowPointerCancel = (e: PointerEvent) => {
+      if (e.pointerId !== activePointerIdRef.current) return
+      releasePointer(true)
+    }
+
+    windowHandlersRef.current = {
+      move: onWindowPointerMove,
+      up: onWindowPointerUp,
+      cancel: onWindowPointerCancel,
+      scroll: onWindowScroll,
+    }
 
     return () => {
+      clearHoldTimer()
+      detachWindowListeners()
+      cancelSpringBatch(flushMotionFrame)
+      clearDomTransform()
       u1()
       u2()
       u3()
-      cancelSpringBatch(flush)
-      s.stop()
-      x.stop()
-      y.stop()
+      swell.dispose()
+      followX.dispose()
+      followY.dispose()
+      springsRef.current = null
     }
-  }, [])
-
-  const release = useCallback(() => {
-    if (!originRef.current && !pressedRef.current) return
-    originRef.current = null
-    pressedRef.current = false
-    setPressed(false)
-    if (prefersReducedMotion()) {
-      scaleSpringRef.current?.jumpTo(1)
-      txSpringRef.current?.jumpTo(0)
-      tySpringRef.current?.jumpTo(0)
-      setMotion({ scale: 1, tx: 0, ty: 0, pressed: false })
-      setActiveZ(undefined)
-      return
-    }
-    scaleSpringRef.current?.springTo(1, springSpec)
-    txSpringRef.current?.springTo(0, VL_SPRINGS.edgeReturn)
-    tySpringRef.current?.springTo(0, VL_SPRINGS.edgeReturn)
-  }, [springSpec])
+  }, [clearDomTransform, detachWindowListeners, flushMotionFrame, releasePointer])
 
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLElement>) => {
-      if (disabled) return
+      if (!getEnabled() || activePointerIdRef.current !== null) return
       if (e.pointerType === 'mouse' && e.button !== 0) return
-      originRef.current = { x: e.clientX, y: e.clientY }
-      pressedRef.current = true
-      setPressed(true)
-      if (promoteZ) setActiveZ(promoteZ())
-      if (!prefersReducedMotion()) {
-        scaleSpringRef.current?.springTo(pressScale, springSpec)
+
+      const el = elRef.current ?? (e.currentTarget as T)
+      if (!isRefArg && el) {
+        ;(internalRef as { current: T | null }).current = el
       }
-    },
-    [disabled, pressScale, promoteZ, springSpec],
-  )
-
-  const onPointerMove = useCallback(
-    (e: ReactPointerEvent<HTMLElement>) => {
-      if (disabled || !originRef.current || prefersReducedMotion()) return
-      const dx = maxOffset * vlSaturate((e.clientX - originRef.current.x) / 30)
-      const dy = maxOffset * vlSaturate((e.clientY - originRef.current.y) / 30)
-      txSpringRef.current?.springTo(dx, VL_SPRINGS.follow)
-      tySpringRef.current?.springTo(dy, VL_SPRINGS.follow)
-    },
-    [disabled, maxOffset],
-  )
-
-  const hasTransform =
-    Math.abs(motion.scale - 1) > 0.0005 || Math.abs(motion.tx) > 0.02 || Math.abs(motion.ty) > 0.02
-
-  const style: CSSProperties = {
-    ...(hasTransform
-      ? {
-          transform: `translate3d(${motion.tx.toFixed(2)}px, ${motion.ty.toFixed(2)}px, 0) scale(${motion.scale.toFixed(4)})`,
+      if (el) {
+        const rect = el.getBoundingClientRect()
+        if (rect.width > 0 && rect.height > 0) {
+          measuredWRef.current = rect.width
+          measuredHRef.current = rect.height
         }
-      : undefined),
-    ...(activeZ !== undefined ? { position: 'relative', zIndex: activeZ } : undefined),
-  }
+      }
+
+      activePointerIdRef.current = e.pointerId
+      pointerTypeRef.current = e.pointerType || 'mouse'
+      pressDownXRef.current = e.clientX
+      pressDownYRef.current = e.clientY
+      dragAcceptedRef.current = false
+      holdReadyRef.current = false
+      setPressed(true)
+      optRef.current.onPressedChanged?.(true)
+
+      if (typeof window !== 'undefined' && windowHandlersRef.current) {
+        window.addEventListener('pointermove', windowHandlersRef.current.move, { passive: true })
+        window.addEventListener('pointerup', windowHandlersRef.current.up, { passive: true })
+        window.addEventListener('pointercancel', windowHandlersRef.current.cancel, { passive: true })
+        window.addEventListener('scroll', windowHandlersRef.current.scroll, true)
+      }
+
+      if (prefersReducedMotion()) {
+        flushMotionFrame()
+        return
+      }
+
+      if (getCaptureDrag() && pointerTypeRef.current !== 'mouse' && pointerTypeRef.current !== 'pen') {
+        holdTimerRef.current = setTimeout(() => {
+          holdTimerRef.current = null
+          if (activePointerIdRef.current !== null) holdReadyRef.current = true
+        }, 120)
+      }
+
+      if (getElevateWhileActive() && optRef.current.promoteZ) {
+        currentZRef.current = optRef.current.promoteZ()
+      }
+
+      springsRef.current?.swell.springTo(1, optRef.current.spring ?? PRESS_SPRING)
+      flushMotionFrame()
+    },
+    [elRef, flushMotionFrame, isRefArg],
+  )
+
+  const elasticStyle: CSSProperties =
+    getEnabled() && getApplyTransform() && !prefersReducedMotion()
+      ? { transformOrigin: getTransformAlignment() }
+      : {}
 
   return {
     pressed,
-    motion,
+    hasActiveMotion,
+    elasticStyle,
+    style: elasticStyle,
+    onPointerDown,
+    release: () => releasePointer(true),
     handlers: {
       onPointerDown,
-      onPointerMove,
-      onPointerUp: release,
-      onPointerCancel: release,
-      onPointerLeave: release,
     },
-    style,
+    motion: {
+      scale: 1,
+      offsetX: 0,
+      offsetY: 0,
+      tx: 0,
+      ty: 0,
+      pressed,
+    } as VlElasticMotion,
   }
 }

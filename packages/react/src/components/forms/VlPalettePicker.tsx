@@ -100,7 +100,7 @@ export function VlPalettePicker({
   }
 
   return (
-    <div className={`vl-palette-picker${compact ? ' is-compact' : ''} ${className}`.trim()}>
+    <div className={`vl-palette-picker${compact ? ' compact' : ''} ${className}`.trim()}>
       {/* Standard Editorial Palettes */}
       <section className="vl-pp-sec">
         <div className="vl-pp-head">
@@ -114,7 +114,7 @@ export function VlPalettePicker({
               <button
                 key={pal.id}
                 type="button"
-                className={`vl-pal-card${active ? ' is-active' : ''}`}
+                className={`vl-pal-card shape-rect${active ? ' active' : ''}`}
                 style={
                   {
                     '--pal-p': pal.primaryHex,
@@ -125,12 +125,18 @@ export function VlPalettePicker({
                   setPalette(pal.id, e.nativeEvent)
                 }
               >
-                <span className="vl-pal-bar" />
+                <span className="vl-pal-bar shape-rect" />
                 <span className="vl-pal-dots">
-                  <span className="vl-pal-dot" style={{ backgroundColor: pal.primaryHex }} />
-                  <span className="vl-pal-dot" style={{ backgroundColor: pal.secondaryHex }} />
                   <span
-                    className="vl-pal-dot"
+                    className="vl-pal-dot shape-circle"
+                    style={{ backgroundColor: pal.primaryHex }}
+                  />
+                  <span
+                    className="vl-pal-dot shape-circle"
+                    style={{ backgroundColor: pal.secondaryHex }}
+                  />
+                  <span
+                    className="vl-pal-dot shape-circle"
                     style={{
                       backgroundColor: pal.light.surfaces.base,
                       border: '1px solid var(--divider-strong)',
@@ -154,24 +160,24 @@ export function VlPalettePicker({
           <div className="vl-pp-special-row">
             <button
               type="button"
-              className={`vl-pal-special-card${paletteId === 'monet' && monetFollowSystem ? ' is-active' : ''}`}
+              className={`vl-pal-special-card shape-rect${paletteId === 'monet' && monetFollowSystem ? ' active' : ''}`}
               onClick={(e) => setMonetFollowSystem(true, e.nativeEvent)}
             >
               <VlIcon name="monitor" size={13} className="vl-pal-special-icon" />
               <span className="vl-pal-name">{messages.palettePicker.systemPaletteTitle}</span>
               <span
-                className="vl-pal-dot"
+                className="vl-pal-dot shape-circle"
                 style={{ backgroundColor: systemAccentHex ?? effectiveMonetSeed }}
               />
             </button>
             <button
               type="button"
-              className={`vl-pal-special-card${paletteId === 'monet' && !monetFollowSystem ? ' is-active' : ''}`}
+              className={`vl-pal-special-card shape-rect${paletteId === 'monet' && !monetFollowSystem ? ' active' : ''}`}
               onClick={(e) => setMonetSeed(monetSeed, monetHarmony, e.nativeEvent)}
             >
               <VlIcon name="palette" size={13} className="vl-pal-special-icon" />
               <span className="vl-pal-name">{messages.palettePicker.customPaletteTitle}</span>
-              <span className="vl-pal-dot" style={{ backgroundColor: monetSeed }} />
+              <span className="vl-pal-dot shape-circle" style={{ backgroundColor: monetSeed }} />
             </button>
           </div>
         )}
@@ -184,7 +190,7 @@ export function VlPalettePicker({
             <span className="vl-pp-title">{messages.palettePicker.monetTitle}</span>
             <button
               type="button"
-              className={`vl-pp-chip${paletteId === 'monet' ? ' is-active' : ''}`}
+              className={`vl-pp-chip shape-pill${paletteId === 'monet' ? ' active' : ''}`}
               onClick={(e) => setPalette('monet', e.nativeEvent)}
             >
               {paletteId === 'monet'
@@ -193,9 +199,9 @@ export function VlPalettePicker({
             </button>
           </div>
 
-          <div className={`vl-monet-box${paletteId === 'monet' ? ' is-active' : ''}`}>
+          <div className={`vl-monet-box shape-rect${paletteId === 'monet' ? ' active' : ''}`}>
             <div className="vl-monet-row">
-              <label className="vl-seed-picker" title={messages.palettePicker.pickSeedTitle}>
+              <label className="vl-seed-picker shape-rect" title={messages.palettePicker.pickSeedTitle}>
                 <input
                   type="color"
                   className="vl-color-native"
@@ -203,14 +209,17 @@ export function VlPalettePicker({
                   aria-label={messages.palettePicker.pickSeedAria}
                   onChange={(e) => setMonetSeed(e.target.value, monetHarmony)}
                 />
-                <span className="vl-seed-swatch" style={{ backgroundColor: monetSeed }} />
+                <span
+                  className="vl-seed-swatch shape-circle"
+                  style={{ backgroundColor: monetSeed }}
+                />
                 <span className="vl-seed-label">{messages.palettePicker.seedLabel}</span>
               </label>
 
-              <div className="vl-input-wrap" style={{ flex: 1, minWidth: 96 }}>
+              <div className="vl-input-box" style={{ flex: 1, minWidth: 96 }}>
                 <input
                   type="text"
-                  className="vl-input"
+                  className="vl-input-native"
                   value={hexDraft}
                   aria-label={messages.palettePicker.seedHexAria}
                   placeholder="#FA871E"
@@ -230,7 +239,7 @@ export function VlPalettePicker({
                   <button
                     key={sw}
                     type="button"
-                    className={`vl-mini-swatch${monetSeed === sw && paletteId === 'monet' ? ' is-active' : ''}`}
+                    className={`vl-mini-swatch shape-circle${monetSeed === sw && paletteId === 'monet' ? ' active' : ''}`}
                     style={{ backgroundColor: sw }}
                     title={messages.palettePicker.useSeedTitle(sw)}
                     onClick={(e) => setMonetSeed(sw, monetHarmony, e.nativeEvent)}
@@ -246,7 +255,7 @@ export function VlPalettePicker({
                   <button
                     key={opt.id}
                     type="button"
-                    className={`vl-harmony-btn${monetHarmony === opt.id ? ' is-active' : ''}`}
+                    className={`vl-harmony-btn shape-rect${monetHarmony === opt.id ? ' active' : ''}`}
                     title={harmonyHint(opt.id, opt.hint)}
                     onClick={(e) => setMonetHarmony(opt.id, e.nativeEvent)}
                   >
@@ -257,25 +266,25 @@ export function VlPalettePicker({
             </div>
 
             <div className="vl-monet-preview">
-              <span className="vl-pv-chip">
+              <span className="vl-pv-chip shape-pill">
                 <span
-                  className="vl-pv-dot"
+                  className="vl-pv-dot shape-circle"
                   style={{ backgroundColor: monetPreview.light.primary.base }}
                 />
                 <span>{messages.palettePicker.primaryChip(monetPreview.light.primary.base)}</span>
               </span>
-              <span className="vl-pv-chip">
+              <span className="vl-pv-chip shape-pill">
                 <span
-                  className="vl-pv-dot"
+                  className="vl-pv-dot shape-circle"
                   style={{ backgroundColor: monetPreview.light.secondary.base }}
                 />
                 <span>
                   {messages.palettePicker.secondaryChip(monetPreview.light.secondary.base)}
                 </span>
               </span>
-              <span className="vl-pv-chip">
+              <span className="vl-pv-chip shape-pill">
                 <span
-                  className="vl-pv-dot"
+                  className="vl-pv-dot shape-circle"
                   style={{
                     backgroundColor: monetPreview.light.surfaces.base,
                     border: '1px solid var(--divider-strong)',
@@ -307,13 +316,17 @@ export function VlPalettePicker({
                 <button
                   key={pal.id}
                   type="button"
-                  className={`vl-pal-card is-pride${active ? ' is-active' : ''}`}
+                  className={`vl-pal-card shape-rect${active ? ' active' : ''}`}
                   style={{ '--pal-p': pal.primaryHex } as React.CSSProperties}
                   onClick={(e) => setPalette(pal.id, e.nativeEvent)}
                 >
-                  <span className="vl-pride-flag" aria-hidden="true">
+                  <span className="vl-flag-strip shape-rect" aria-hidden="true">
                     {stripes.map((hex: string, idx: number) => (
-                      <span key={idx} style={{ backgroundColor: hex, flex: 1 }} />
+                      <span
+                        key={idx}
+                        className="vl-flag-band"
+                        style={{ backgroundColor: hex }}
+                      />
                     ))}
                   </span>
                   <span className="vl-pal-info">
@@ -339,8 +352,10 @@ export function VlPalettePicker({
           <VlSegmentedControl
             value={surfaceMode}
             options={SURFACE_MODE_OPTIONS}
-            size="sm"
+            variant="morph-grid"
+            columns={3}
             fullWidth
+            size="sm"
             onChange={(m, ev) => setSurfaceMode(m, ev?.nativeEvent)}
           />
         </section>

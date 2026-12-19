@@ -1,0 +1,2147 @@
+/* ============================================================================
+ * Valance UI — Navigation Components (1:1 Vue Parity)
+ * ============================================================================ */
+
+/* ── VlBottomDock ─────────────────────────────────────────────────────────── */
+.vl-dock-capsule-host {
+  position: absolute;
+  left: 50%;
+  bottom: calc(12px + var(--vl-safe-bottom, env(safe-area-inset-bottom, 0px)));
+  transform: translate3d(calc(-50% + 0px), 0px, 0);
+  z-index: 30;
+  width: var(--dock-capsule-width, min(380px, calc(100% - 40px)));
+  max-width: calc(100% - 40px);
+  user-select: none;
+  pointer-events: auto;
+  transition: transform 0.34s var(--ease-emphasized-decel);
+}
+
+.vl-dock-capsule-host.dragging {
+  transition: none;
+}
+
+.vl-dock-capsule-host.contained {
+  bottom: 12px;
+}
+
+.vl-dock-capsule-host.embedded {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  z-index: auto;
+  width: 100%;
+  max-width: 100%;
+  transition: none;
+}
+
+.vl-dock-capsule {
+  --dock-h: var(--dock-capsule-height, 56px);
+  position: relative;
+  width: 100%;
+  height: var(--dock-h);
+  padding: 5px;
+  border-radius: calc(var(--dock-h) / 2);
+  display: grid;
+  align-items: stretch;
+  background-color: var(--bg-activity);
+  border: 1px solid var(--divider-strong);
+  overflow: visible;
+  touch-action: none;
+  cursor: grab;
+  transform-origin: center;
+  transform: scale(1);
+  transition:
+    transform 0.28s var(--ease-standard),
+    background-color 0.2s var(--ease-standard),
+    border-color 0.2s var(--ease-standard);
+}
+
+.vl-dock-capsule-host:not(.embedded) .vl-dock-capsule.pressed,
+.vl-dock-capsule-host:not(.embedded) .vl-dock-capsule.dragging {
+  transform: scale(1.045);
+}
+
+.vl-dock-capsule.dragging {
+  cursor: grabbing;
+}
+
+.vl-dock-capsule-host.embedded .vl-dock-capsule {
+  background-color: var(--bg-elevated);
+  border-color: var(--divider-hairline);
+}
+
+.vl-dock-indicator {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 0;
+  border-radius: calc((var(--dock-h) - 10px) / 2);
+  background-color: transparent;
+  pointer-events: none;
+  z-index: 1;
+  will-change: transform;
+}
+
+.vl-dock-indicator::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: var(--accent-primary);
+  transform-origin: center;
+  transform: scale(1, 1);
+  will-change: transform;
+  transition:
+    transform 0.28s var(--ease-standard),
+    background-color 0.2s var(--ease-standard);
+}
+
+.vl-dock-indicator.pressed::before,
+.vl-dock-indicator.dragging::before {
+  background-color: color-mix(in srgb, var(--accent-primary) 82%, #ffffff);
+  transform: scale(1.25, 1.25);
+}
+
+.vl-dock-capsule-host.embedded .vl-dock-indicator.pressed::before,
+.vl-dock-capsule-host.embedded .vl-dock-indicator.dragging::before {
+  transform: scale(1.18, 1.18);
+}
+
+.vl-dock-indicator.animated {
+  transition:
+    transform 0.34s var(--ease-standard),
+    width 0.3s var(--ease-standard);
+}
+
+.vl-dock-indicator.dragging {
+  transition: none;
+}
+
+.vl-dock-tab {
+  position: relative;
+  z-index: 2;
+  transform: translate3d(0, 0, 0);
+  border-radius: calc((var(--dock-h) - 10px) / 2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--text-secondary);
+  transition: color 0.14s var(--ease-standard) 0.04s;
+}
+
+.vl-dock-tab:focus-visible {
+  outline: none;
+}
+
+.vl-dock-tab.active {
+  color: var(--accent-primary-ink);
+  transition: color 0.14s var(--ease-standard) 0.13s;
+}
+
+.vl-dock-capsule.dragging .vl-dock-tab,
+.vl-dock-capsule.dragging .vl-dock-tab.active {
+  transition: color 0.06s linear 0s;
+}
+
+.vl-dock-icon-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vl-dock-icon-wrap .vl-icon {
+  width: var(--dock-icon-size, 18px);
+  height: var(--dock-icon-size, 18px);
+}
+
+.vl-dock-badge {
+  position: absolute;
+  top: -5px;
+  right: -10px;
+  min-width: 14px;
+  height: 14px;
+  border-radius: 7px;
+  padding: 0 4px;
+  font-size: 9px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--accent-secondary);
+  color: var(--accent-secondary-ink);
+}
+
+.vl-dock-label {
+  font-size: var(--dock-label-size, 11.5px);
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* Flush Bottom Bar Variant */
+.vl-dock-bar {
+  position: relative;
+  width: 100%;
+  min-height: 60px;
+  display: grid;
+  align-items: stretch;
+  background-color: var(--bg-surface);
+  border-top: 1px solid var(--divider-hairline);
+  padding-bottom: var(--vl-safe-bottom, env(safe-area-inset-bottom, 0px));
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+  overflow: visible;
+  z-index: 30;
+}
+
+.vl-dock-bar.embedded {
+  background-color: var(--bg-elevated);
+}
+
+.vl-dock-bar.dragging {
+  cursor: grabbing;
+}
+
+.vl-dock-bar.contained,
+.vl-dock-bar.embedded {
+  padding-bottom: 0;
+}
+
+.vl-bar-glide-block {
+  position: absolute;
+  top: 0;
+  bottom: var(--vl-safe-bottom, env(safe-area-inset-bottom, 0px));
+  left: 0;
+  background-color: transparent;
+  pointer-events: none;
+  z-index: 1;
+  will-change: transform;
+}
+
+.vl-dock-bar.contained .vl-bar-glide-block,
+.vl-dock-bar.embedded .vl-bar-glide-block {
+  bottom: 0;
+}
+
+.vl-bar-glide-block::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--bg-base);
+  transform-origin: center;
+  transform: scale(1, 1);
+  will-change: transform;
+  transition:
+    transform 0.28s var(--ease-standard),
+    background-color 0.2s var(--ease-standard);
+}
+
+.vl-dock-bar.embedded .vl-bar-glide-block::before {
+  background-color: var(--bg-base);
+}
+
+.vl-bar-glide-block.pressed::before,
+.vl-bar-glide-block.dragging::before {
+  background-color: var(--accent-primary-soft);
+  transform: scale(1.14, 1);
+}
+
+.vl-bar-glide-block.animated {
+  transition:
+    transform 0.34s var(--ease-standard),
+    width 0.3s var(--ease-standard);
+}
+
+.vl-bar-glide-block.dragging {
+  transition: none;
+}
+
+.vl-bar-glide-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 3px;
+  background-color: transparent;
+  pointer-events: none;
+  z-index: 3;
+  will-change: transform;
+}
+
+.vl-bar-glide-line::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--accent-primary);
+  transform-origin: center top;
+  transform: scale(1, 1);
+  will-change: transform;
+  transition: transform 0.24s var(--ease-standard);
+}
+
+.vl-bar-glide-line.pressed::before,
+.vl-bar-glide-line.dragging::before {
+  transform: scale(1.14, 1.67);
+}
+
+.vl-bar-glide-line.animated {
+  transition:
+    transform 0.34s var(--ease-standard),
+    width 0.3s var(--ease-standard);
+}
+
+.vl-bar-glide-line.dragging {
+  transition: none;
+}
+
+.vl-bar-item {
+  position: relative;
+  z-index: 2;
+  transform: translate3d(0, 0, 0);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 4px;
+  color: var(--text-muted);
+  transition:
+    background-color 0.14s var(--ease-decel),
+    color 0.14s var(--ease-decel);
+}
+
+.vl-bar-item:hover {
+  color: var(--text-primary);
+}
+
+.vl-bar-item.active {
+  color: var(--text-primary);
+}
+
+.vl-bar-item.active.no-glide-fallback {
+  background-color: var(--bg-base);
+}
+
+.vl-bar-icon {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 0px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: scale(1);
+  transition:
+    border-radius 0.24s var(--ease-decel),
+    background-color 0.16s var(--ease-decel),
+    color 0.16s var(--ease-decel),
+    transform 0.22s var(--ease-standard);
+}
+
+.vl-bar-item.active .vl-bar-icon {
+  border-radius: 15px;
+  background-color: var(--accent-primary);
+  color: var(--accent-primary-ink);
+  animation: vl-flush-badge-pop 0.32s var(--ease-decel);
+}
+
+.vl-dock-bar.pressed .vl-bar-item.active .vl-bar-icon,
+.vl-dock-bar.dragging .vl-bar-item.active .vl-bar-icon {
+  transform: scale(1.2);
+}
+
+@keyframes vl-flush-badge-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.vl-bar-label {
+  font-size: var(--dock-label-size, 11.5px);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ── VlNavRail ────────────────────────────────────────────────────────────── */
+.vl-nav-rail-host {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  user-select: none;
+  flex-shrink: 0;
+  transition: transform 0.34s var(--ease-emphasized-decel);
+}
+
+.vl-nav-rail-host.dragging {
+  transition: none;
+}
+
+.vl-nav-rail-capsule {
+  --rail-w: var(--nav-rail-capsule-width, 64px);
+  position: relative;
+  width: var(--rail-w);
+  padding: 5px;
+  border-radius: calc(var(--rail-w) / 2);
+  display: grid;
+  align-items: stretch;
+  gap: 2px;
+  background-color: var(--bg-activity);
+  border: 1px solid var(--divider-strong);
+  overflow: visible;
+  touch-action: none;
+  cursor: grab;
+  transform-origin: center;
+  transform: scale(1);
+  transition:
+    transform 0.28s var(--ease-standard),
+    background-color 0.2s var(--ease-standard),
+    border-color 0.2s var(--ease-standard);
+}
+
+.vl-nav-rail-capsule.pressed,
+.vl-nav-rail-capsule.dragging {
+  transform: scale(1.045);
+}
+
+.vl-nav-rail-capsule.dragging {
+  cursor: grabbing;
+}
+
+.vl-rail-indicator {
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  top: 0;
+  border-radius: calc((var(--rail-w) - 10px) / 2);
+  background-color: transparent;
+  pointer-events: none;
+  z-index: 1;
+  will-change: transform;
+}
+
+.vl-rail-indicator::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: var(--accent-primary);
+  transform-origin: center;
+  transform: scale(1, 1);
+  will-change: transform;
+  transition:
+    transform 0.28s var(--ease-standard),
+    background-color 0.2s var(--ease-standard);
+}
+
+.vl-rail-indicator.pressed::before,
+.vl-rail-indicator.dragging::before {
+  background-color: var(--accent-primary-hover);
+  transform: scale(1.32, 1.16);
+}
+
+.vl-rail-indicator.animated {
+  transition:
+    transform 0.34s var(--ease-standard),
+    height 0.3s var(--ease-standard);
+}
+
+.vl-rail-indicator.dragging {
+  transition: none;
+}
+
+.vl-rail-tab {
+  position: relative;
+  z-index: 2;
+  transform: translate3d(0, 0, 0);
+  min-height: 58px;
+  padding: 8px 4px;
+  border-radius: calc((var(--rail-w) - 10px) / 2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--text-secondary);
+  transition: color 0.14s var(--ease-standard) 0.04s;
+}
+
+.vl-rail-tab:focus-visible {
+  outline: none;
+}
+
+.vl-rail-tab.active {
+  color: var(--accent-primary-ink);
+  transition: color 0.14s var(--ease-standard) 0.13s;
+}
+
+.vl-nav-rail-capsule.dragging .vl-rail-tab,
+.vl-nav-rail-capsule.dragging .vl-rail-tab.active {
+  transition: color 0.06s linear 0s;
+}
+
+.vl-rail-icon-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vl-rail-badge {
+  position: absolute;
+  top: -6px;
+  right: -10px;
+  min-width: 14px;
+  height: 14px;
+  border-radius: 7px;
+  padding: 0 4px;
+  font-size: 9px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--accent-secondary);
+  color: var(--accent-secondary-ink);
+}
+
+.vl-rail-label {
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.vl-nav-rail-bar {
+  position: relative;
+  width: 68px;
+  min-width: 68px;
+  height: 100%;
+  display: grid;
+  align-items: stretch;
+  background-color: var(--bg-surface);
+  user-select: none;
+  touch-action: pan-x;
+  cursor: grab;
+  overflow: visible;
+  flex-shrink: 0;
+  z-index: 20;
+}
+
+.vl-nav-rail-bar.side-left {
+  border-right: 1px solid var(--divider-hairline);
+}
+
+.vl-nav-rail-bar.side-right {
+  border-left: 1px solid var(--divider-hairline);
+}
+
+.vl-nav-rail-bar.dragging {
+  cursor: grabbing;
+}
+
+.vl-rail-bar-block {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  background-color: transparent;
+  pointer-events: none;
+  z-index: 1;
+  will-change: transform;
+}
+
+.vl-rail-bar-block::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--bg-base);
+  transform-origin: center;
+  transform: scale(1, 1);
+  will-change: transform;
+  transition:
+    transform 0.28s var(--ease-standard),
+    background-color 0.2s var(--ease-standard);
+}
+
+.vl-rail-bar-block.pressed::before,
+.vl-rail-bar-block.dragging::before {
+  background-color: var(--accent-primary-soft);
+  transform: scale(1.18, 1.12);
+}
+
+.vl-rail-bar-block.animated {
+  transition:
+    transform 0.34s var(--ease-standard),
+    height 0.3s var(--ease-standard);
+}
+
+.vl-rail-bar-block.dragging {
+  transition: none;
+}
+
+.vl-rail-bar-line {
+  position: absolute;
+  top: 0;
+  width: 3px;
+  background-color: transparent;
+  pointer-events: none;
+  z-index: 3;
+  will-change: transform;
+}
+
+.vl-rail-bar-line::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--accent-primary);
+  transform-origin: left center;
+  transform: scale(1, 1);
+  will-change: transform;
+  transition: transform 0.26s var(--ease-standard);
+}
+
+.vl-rail-bar-line.side-left {
+  left: 0;
+}
+
+.vl-rail-bar-line.side-right {
+  right: 0;
+}
+
+.vl-rail-bar-line.side-right::before {
+  transform-origin: right center;
+}
+
+.vl-rail-bar-line.pressed::before,
+.vl-rail-bar-line.dragging::before {
+  transform: scale(1.45, 1.12);
+}
+
+.vl-rail-bar-line.animated {
+  transition:
+    transform 0.34s var(--ease-standard),
+    height 0.3s var(--ease-standard);
+}
+
+.vl-rail-bar-line.dragging {
+  transition: none;
+}
+
+.vl-rail-bar-item {
+  position: relative;
+  z-index: 2;
+  transform: translate3d(0, 0, 0);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 4px;
+  color: var(--text-muted);
+  transition:
+    background-color 0.14s var(--ease-decel),
+    color 0.14s var(--ease-decel);
+}
+
+.vl-rail-bar-item:hover {
+  color: var(--text-primary);
+}
+
+.vl-rail-bar-item.active {
+  color: var(--text-primary);
+}
+
+.vl-rail-bar-item.active.no-glide-fallback {
+  background-color: var(--bg-base);
+}
+
+.vl-rail-bar-icon {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 0px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    border-radius 0.22s var(--ease-decel),
+    background-color 0.14s var(--ease-decel),
+    color 0.14s var(--ease-decel);
+}
+
+.vl-rail-bar-item.active .vl-rail-bar-icon {
+  border-radius: 15px;
+  background-color: var(--accent-primary);
+  color: var(--accent-primary-ink);
+}
+
+.vl-rail-bar-label {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ── VlActivityBar ────────────────────────────────────────────────────────── */
+.vl-activity-bar {
+  --act-size: var(--activity-btn-size, 36px);
+  --act-radius: calc(var(--act-size) / 2);
+  --rail-safe-l: 0px;
+  position: relative;
+  width: var(--activity-bar-width, 50px);
+  min-width: var(--activity-bar-width, 50px);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--activity-gap, 8px);
+  padding: var(--activity-pad-y, 8px) 0;
+  background-color: var(--bg-activity);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  user-select: none;
+  flex-shrink: 0;
+  transition: width 0.24s var(--ease-decel);
+}
+
+.vl-activity-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.vl-act-shared-strip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 3.5px;
+  height: 22px;
+  background-color: var(--accent-primary);
+  pointer-events: none;
+  z-index: 4;
+  transition:
+    transform 0.32s var(--ease-emphasized-decel),
+    background-color 0.18s var(--ease-decel);
+}
+
+.vl-act-shared-strip.secondary {
+  background-color: var(--accent-secondary);
+}
+
+.vl-activity-bar.expanded {
+  width: 156px;
+  min-width: 156px;
+  align-items: stretch;
+  padding: var(--activity-pad-y, 8px) 7px;
+}
+
+.vl-activity-bar.mobile {
+  --activity-bar-width: var(--activity-bar-mobile-width, clamp(60px, 16vw, 76px));
+  --activity-btn-size: var(--activity-btn-mobile-size, clamp(44px, 11.8vw, 56px));
+  --activity-icon-size: var(--activity-icon-mobile-size, clamp(21px, 5.6vw, 27px));
+  --activity-gap: var(--activity-gap-mobile, clamp(10px, 2.8vw, 14px));
+  --activity-pad-y: var(--activity-pad-y-mobile, clamp(10px, 2.8vw, 14px));
+  --act-size: var(--activity-btn-size);
+  --act-radius: calc(var(--act-size) / 2);
+  --rail-safe-l: var(--vl-safe-left, env(safe-area-inset-left, 0px));
+  width: calc(var(--activity-bar-width) + var(--rail-safe-l));
+  min-width: calc(var(--activity-bar-width) + var(--rail-safe-l));
+  padding:
+    calc(var(--activity-pad-y) + var(--vl-safe-top, env(safe-area-inset-top, 0px)))
+    0
+    calc(var(--activity-pad-y) + 4px + var(--vl-safe-bottom, env(safe-area-inset-bottom, 0px)))
+    var(--rail-safe-l);
+}
+
+.vl-activity-bar.mobile.expanded {
+  width: calc(156px + var(--rail-safe-l));
+  min-width: calc(156px + var(--rail-safe-l));
+  padding-left: calc(7px + var(--rail-safe-l));
+  padding-right: 7px;
+}
+
+.vl-activity-group {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--activity-gap, 8px);
+}
+
+.vl-activity-group.align-center {
+  margin-top: auto;
+  margin-bottom: auto;
+}
+
+.vl-activity-group.push-bottom {
+  margin-top: auto;
+}
+
+.vl-activity-bar.expanded .vl-activity-group {
+  align-items: stretch;
+}
+
+.vl-activity-btn {
+  position: relative;
+  width: var(--act-size);
+  height: var(--act-size);
+  border-radius: 0px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: var(--text-secondary);
+  background-color: transparent;
+  cursor: pointer;
+  transition:
+    border-radius 0.24s var(--ease-decel),
+    background-color 0.16s var(--ease-decel),
+    color 0.14s var(--ease-decel);
+}
+
+.vl-activity-btn:focus-visible {
+  outline: none;
+  background-color: var(--bg-hover);
+}
+
+.vl-activity-btn.expanded {
+  width: 100%;
+  padding: 0 11px;
+  justify-content: flex-start;
+}
+
+.vl-act-strip {
+  position: absolute;
+  left: -7px;
+  top: 50%;
+  width: 3.5px;
+  height: 22px;
+  margin-top: -11px;
+  background-color: var(--accent-primary);
+  transform: scaleY(0);
+  transform-origin: center;
+  pointer-events: none;
+  transition: transform 0.22s var(--ease-decel), background-color 0.16s var(--ease-decel);
+}
+
+.vl-activity-btn.secondary-mode .vl-act-strip {
+  background-color: var(--accent-secondary);
+}
+
+.vl-activity-btn.active .vl-act-strip {
+  transform: scaleY(1);
+}
+
+.vl-act-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vl-act-icon .vl-icon {
+  width: var(--activity-icon-size, 18px);
+  height: var(--activity-icon-size, 18px);
+}
+
+.vl-act-label {
+  font-size: var(--ui-font-md);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vl-act-badge {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  min-width: 14px;
+  height: 14px;
+  border-radius: 7px;
+  padding: 0 4px;
+  font-size: 9px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--accent-secondary);
+  color: var(--accent-secondary-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vl-activity-btn:not(.active):hover {
+    color: var(--text-primary);
+    background-color: var(--bg-hover);
+  }
+}
+
+.vl-activity-btn:not(.active):active {
+  border-radius: var(--act-radius);
+  background-color: color-mix(in srgb, var(--bg-hover) 92%, #000000);
+}
+
+.vl-activity-btn.active {
+  border-radius: var(--act-radius);
+  background-color: var(--accent-primary);
+  color: var(--accent-primary-ink);
+}
+
+.vl-activity-btn.active:active {
+  background-color: color-mix(in srgb, var(--accent-primary) 80%, #ffffff);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vl-activity-btn.active:hover {
+    background-color: var(--accent-primary-hover);
+  }
+}
+
+.vl-activity-btn.secondary-mode.active {
+  background-color: var(--accent-secondary);
+  color: var(--accent-secondary-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vl-activity-btn.secondary-mode.active:hover {
+    background-color: var(--accent-secondary-hover);
+  }
+}
+
+/* ── VlSideNav ────────────────────────────────────────────────────────────── */
+.vl-side-nav {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  user-select: none;
+}
+
+.vl-side-nav.dragging {
+  cursor: grabbing;
+}
+
+.vl-sidenav-glide-block {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 1;
+  background-color: var(--accent-primary-soft);
+  transition: background-color 0.14s var(--ease-decel);
+}
+
+.vl-sidenav-glide-block.tone-secondary {
+  background-color: var(--accent-secondary-soft);
+}
+
+.vl-sidenav-glide-block.pressed,
+.vl-sidenav-glide-block.dragging {
+  background-color: var(--accent-primary-mid);
+}
+
+.vl-sidenav-glide-block.tone-secondary.pressed,
+.vl-sidenav-glide-block.tone-secondary.dragging {
+  background-color: var(--accent-secondary-mid);
+}
+
+.vl-sidenav-glide-block.animated {
+  transition:
+    transform 0.22s var(--ease-decel),
+    height 0.2s var(--ease-decel),
+    background-color 0.14s var(--ease-decel);
+}
+
+.vl-sidenav-glide-block.dragging {
+  transition: background-color 0.12s var(--ease-decel);
+}
+
+.vl-sidenav-glide-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background-color: var(--accent-primary);
+  transition: background-color 0.14s var(--ease-decel);
+}
+
+.vl-sidenav-glide-block.tone-secondary .vl-sidenav-glide-bar {
+  background-color: var(--accent-secondary);
+}
+
+.vl-nav-group {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+}
+
+.vl-nav-row {
+  position: relative;
+  width: 100%;
+  height: var(--ui-row-height);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px;
+  text-align: left;
+  font-size: var(--ui-font-base);
+  color: var(--text-secondary);
+  background-color: transparent;
+  transition:
+    background-color 0.12s var(--ease-decel),
+    color 0.12s var(--ease-decel);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vl-nav-row:not(:disabled):not(.active):hover {
+    background-color: var(--bg-hover);
+    color: var(--text-primary);
+  }
+}
+
+.vl-nav-folder {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.vl-nav-chevron {
+  width: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: transform 0.34s var(--ease-m3-spatial-fast), color 0.2s var(--ease-m3-effects);
+}
+
+.vl-nav-chevron.rotated {
+  transform: rotate(90deg);
+  color: var(--accent-primary-text);
+}
+
+.vl-nav-folder-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent-primary);
+  flex-shrink: 0;
+}
+
+.vl-nav-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vl-nav-badge {
+  font-size: var(--ui-font-xs);
+  font-weight: 700;
+  padding: 2px 8px;
+  background-color: var(--accent-secondary-soft);
+  color: var(--accent-secondary-text);
+  flex-shrink: 0;
+}
+
+.vl-nav-meta {
+  font-size: var(--ui-font-sm);
+  color: var(--text-muted);
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.vl-nav-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.38s var(--ease-m3-spatial),
+    opacity 0.24s var(--ease-m3-effects);
+}
+
+.vl-nav-collapse.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.vl-nav-collapse-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.vl-nav-children {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 6px 0;
+  transform: translateY(-6px);
+  transition: transform 0.38s var(--ease-m3-spatial);
+}
+
+.vl-nav-collapse.open .vl-nav-children {
+  transform: translateY(0);
+}
+
+.vl-nav-item {
+  padding-left: 24px;
+}
+
+.vl-nav-item.disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.vl-nav-active-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background-color: transparent;
+  transition: background-color 0.2s var(--ease-m3-effects);
+}
+
+.vl-nav-item.active.tone-primary {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.vl-nav-item.active.tone-primary.no-glide-fallback {
+  background-color: var(--accent-primary-soft);
+}
+
+.vl-nav-item.active.tone-primary .vl-nav-active-bar {
+  background-color: var(--accent-primary);
+}
+
+.vl-nav-item.active.tone-secondary {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.vl-nav-item.active.tone-secondary.no-glide-fallback {
+  background-color: var(--accent-secondary-soft);
+}
+
+.vl-nav-item.active.tone-secondary .vl-nav-active-bar {
+  background-color: var(--accent-secondary);
+}
+
+.vl-nav-item-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--accent-primary-text);
+}
+
+.vl-nav-item.tone-secondary .vl-nav-item-icon {
+  color: var(--accent-secondary-text);
+}
+
+.vl-nav-open-dot {
+  width: 6px;
+  height: 6px;
+  background-color: var(--accent-primary);
+  flex-shrink: 0;
+}
+
+.vl-nav-item-badge {
+  font-size: var(--ui-font-xs);
+  font-weight: 700;
+  padding: 1px 7px;
+  background-color: var(--bg-chip);
+  color: var(--text-secondary);
+}
+
+/* ── VlTabBar ─────────────────────────────────────────────────────────────── */
+.vl-tabbar-wrap {
+  height: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  background-color: var(--bg-surface);
+  user-select: none;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.vl-tabs-scroll {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+.vl-tabs-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  gap: 2px;
+  padding-bottom: 4px;
+}
+
+.vl-tab-shared-accent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 3px;
+  background-color: var(--accent-primary);
+  pointer-events: none;
+  z-index: 4;
+  transition:
+    transform 0.32s var(--ease-emphasized-decel),
+    width 0.28s var(--ease-emphasized-decel),
+    background-color 0.18s var(--ease-decel);
+}
+
+.vl-tab-shared-accent.secondary {
+  background-color: var(--accent-secondary);
+}
+
+.vl-tab-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 12px;
+  min-width: 120px;
+  max-width: 240px;
+  flex-shrink: 0;
+  cursor: pointer;
+  background-color: var(--bg-activity);
+  color: var(--text-muted);
+  font-size: var(--ui-font-md);
+  transition: background-color 0.18s var(--ease-standard), color 0.18s var(--ease-standard);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vl-tab-item:hover {
+    background-color: var(--bg-hover);
+    color: var(--text-primary);
+  }
+}
+
+.vl-tab-item.active {
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.vl-tab-top-accent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background-color: var(--accent-primary);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.2s var(--ease-decel);
+}
+
+.vl-tab-item.active .vl-tab-top-accent {
+  transform: scaleX(1);
+}
+
+.vl-tab-item.active.secondary .vl-tab-top-accent {
+  background-color: var(--accent-secondary);
+}
+
+.vl-tab-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 0px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--accent-primary-text);
+  transition:
+    border-radius 0.22s var(--ease-decel),
+    background-color 0.14s var(--ease-decel),
+    color 0.14s var(--ease-decel);
+}
+
+.vl-tab-icon.secondary {
+  color: var(--accent-secondary-text);
+}
+
+.vl-tab-icon.activeCircle {
+  border-radius: 10px;
+  background-color: var(--accent-primary-soft);
+}
+
+.vl-tab-icon.secondary.activeCircle {
+  background-color: var(--accent-secondary-soft);
+}
+
+.vl-tab-sub {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.vl-tab-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vl-tab-close {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  opacity: 0.65;
+  transition:
+    background-color 0.14s var(--ease-standard),
+    color 0.14s var(--ease-standard),
+    opacity 0.14s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vl-tab-item:hover .vl-tab-close {
+    opacity: 1;
+  }
+
+  .vl-tab-close:hover {
+    background-color: var(--accent-primary);
+    color: var(--accent-primary-ink);
+  }
+}
+
+.vl-tab-item.active .vl-tab-close {
+  opacity: 1;
+}
+
+.vl-tab-placeholder {
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.vl-tab-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--pane-pad);
+  background-color: var(--bg-surface);
+  flex-shrink: 0;
+}
+
+/* ── VlTabs ───────────────────────────────────────────────────────────────── */
+.vl-tabs-bar {
+  height: 40px;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--pane-pad);
+  gap: 8px;
+  border-bottom: 1px solid var(--divider-hairline);
+  background-color: var(--bg-surface);
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.vl-tabs-items {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  gap: 14px;
+  min-width: 0;
+  touch-action: none;
+}
+
+.vl-tabs-indicator {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: 0px;
+  background-color: transparent;
+  pointer-events: none;
+  z-index: 2;
+  will-change: transform;
+}
+
+.vl-tabs-indicator::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform-origin: center bottom;
+  transform: scale(1, 1);
+  will-change: transform;
+  transition: transform 0.24s var(--ease-standard);
+}
+
+.vl-tabs-indicator.t-primary::before {
+  background-color: var(--accent-primary);
+}
+
+.vl-tabs-indicator.t-secondary::before {
+  background-color: var(--accent-secondary);
+}
+
+.vl-tabs-indicator.pressed::before,
+.vl-tabs-indicator.dragging::before {
+  transform: scale(1.08, 1.5);
+}
+
+.vl-tabs-indicator.animated {
+  transition:
+    transform 0.32s var(--ease-standard),
+    width 0.28s var(--ease-standard);
+}
+
+.vl-tabs-indicator.dragging {
+  transition: none;
+}
+
+.vl-header-tab {
+  position: relative;
+  z-index: 3;
+  transform: translate3d(0, 0, 0);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 100%;
+  font-size: var(--ui-font-md);
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+  transition: color 0.14s var(--ease-standard) 0.04s;
+}
+
+.vl-header-tab:focus-visible {
+  outline: none;
+  color: var(--text-primary);
+}
+
+.vl-header-tab:hover {
+  color: var(--text-primary);
+}
+
+.vl-header-tab.active {
+  color: var(--text-primary);
+  font-weight: 800;
+  transition: color 0.14s var(--ease-standard) 0.11s;
+}
+
+.vl-tabs-items.dragging .vl-header-tab,
+.vl-tabs-items.dragging .vl-header-tab.active {
+  transition: color 0.06s linear 0s;
+}
+
+.vl-tab-count {
+  font-size: var(--ui-font-xs);
+  font-weight: 700;
+  padding: 1px 7px;
+  background-color: var(--bg-chip);
+  color: var(--text-secondary);
+}
+
+.vl-tabs-extra {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* ── VlTitleBar ───────────────────────────────────────────────────────────── */
+.vl-titlebar {
+  height: 42px;
+  min-height: 42px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 var(--pane-pad);
+  background-color: var(--bg-titlebar);
+  user-select: none;
+  gap: 12px;
+  flex-shrink: 0;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.18s var(--ease-decel);
+}
+
+.vl-titlebar.is-transparent {
+  background-color: transparent;
+}
+
+.vl-titlebar.show-scroll-divider {
+  border-bottom-color: var(--divider-hairline);
+}
+
+.vl-panel-toggle.is-mobile-circle {
+  border-radius: calc(var(--tb-btn-size) / 2);
+}
+
+.vl-titlebar.mode-tablet {
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+}
+
+.vl-titlebar.mode-mobile {
+  height: calc(var(--titlebar-mobile-height, clamp(58px, 15.2vw, 66px)) + var(--vl-safe-top, env(safe-area-inset-top, 0px)));
+  min-height: calc(var(--titlebar-mobile-height, clamp(58px, 15.2vw, 66px)) + var(--vl-safe-top, env(safe-area-inset-top, 0px)));
+  padding:
+    var(--vl-safe-top, env(safe-area-inset-top, 0px))
+    calc(var(--pane-pad) + var(--vl-safe-right, env(safe-area-inset-right, 0px)))
+    0
+    calc(var(--pane-pad) + var(--vl-safe-left, env(safe-area-inset-left, 0px)));
+  grid-template-columns: minmax(var(--titlebar-mobile-btn, clamp(40px, 10.6vw, 46px)), auto) 1fr minmax(var(--titlebar-mobile-btn, clamp(40px, 10.6vw, 46px)), auto);
+  gap: clamp(10px, 2.8vw, 14px);
+}
+
+.vl-tb-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.vl-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.vl-brand-dot {
+  width: 10px;
+  height: 10px;
+  background-color: var(--accent-primary);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.vl-brand-name {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.vl-brand-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 2px 9px;
+  background-color: var(--accent-primary-soft);
+  color: var(--accent-primary-text);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.vl-tb-center {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.vl-center-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 14px;
+  background-color: var(--bg-base);
+  max-width: 440px;
+  min-width: 0;
+}
+
+.vl-titlebar.mode-mobile .vl-center-pill {
+  max-width: 100%;
+  height: var(--titlebar-mobile-pill-height, clamp(38px, 10vw, 44px));
+  padding: 0 clamp(14px, 4vw, 20px);
+  gap: clamp(7px, 2vw, 10px);
+}
+
+.vl-center-dot {
+  width: 7px;
+  height: 7px;
+  background-color: var(--text-muted);
+  flex-shrink: 0;
+  transition: background-color 0.2s var(--ease-standard);
+}
+
+.vl-titlebar.mode-mobile .vl-center-dot {
+  width: clamp(8px, 2.2vw, 9.5px);
+  height: clamp(8px, 2.2vw, 9.5px);
+}
+
+.vl-center-dot.active {
+  background-color: var(--accent-primary);
+}
+
+.vl-center-text {
+  font-size: var(--ui-font-md);
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.vl-titlebar.mode-mobile .vl-center-text {
+  font-size: var(--ui-font-base);
+}
+
+.vl-tb-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: clamp(8px, 2.2vw, 10px);
+}
+
+.vl-panel-toggle {
+  --tb-btn-size: 28px;
+  width: var(--tb-btn-size);
+  height: var(--tb-btn-size);
+  border-radius: 0px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  background-color: var(--bg-chip);
+  flex-shrink: 0;
+  transition:
+    border-radius 0.22s var(--ease-decel),
+    background-color 0.14s var(--ease-decel),
+    color 0.14s var(--ease-decel);
+}
+
+.vl-titlebar.mode-mobile .vl-panel-toggle,
+.vl-titlebar.mode-mobile .vl-icon-btn {
+  --tb-btn-size: var(--titlebar-mobile-btn, clamp(40px, 10.6vw, 46px));
+  --icon-btn-size: var(--titlebar-mobile-btn, clamp(40px, 10.6vw, 46px));
+  width: var(--titlebar-mobile-btn, clamp(40px, 10.6vw, 46px));
+  height: var(--titlebar-mobile-btn, clamp(40px, 10.6vw, 46px));
+}
+
+.vl-titlebar.mode-mobile .vl-panel-toggle .vl-icon,
+.vl-titlebar.mode-mobile .vl-icon-btn .vl-icon {
+  width: var(--titlebar-mobile-icon, clamp(18px, 4.8vw, 22px));
+  height: var(--titlebar-mobile-icon, clamp(18px, 4.8vw, 22px));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vl-panel-toggle:hover {
+    background-color: var(--bg-hover);
+    color: var(--text-primary);
+  }
+}
+
+.vl-panel-toggle:active {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+  border-radius: calc(var(--tb-btn-size) / 2);
+}
+
+.vl-panel-toggle.active {
+  border-radius: calc(var(--tb-btn-size) / 2);
+  background-color: var(--accent-primary);
+  color: var(--accent-primary-ink);
+}
+
+.vl-panel-toggle.secondary.active {
+  border-radius: calc(var(--tb-btn-size) / 2);
+  background-color: var(--accent-secondary);
+  color: var(--accent-secondary-ink);
+}
+
+/* ── VlStatusBar ──────────────────────────────────────────────────────────── */
+.vl-statusbar {
+  min-height: calc(26px + var(--vl-safe-bottom, env(safe-area-inset-bottom, 0px)));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: var(--vl-safe-left, env(safe-area-inset-left, 0px));
+  padding-right: calc(var(--pane-pad) + var(--vl-safe-right, env(safe-area-inset-right, 0px)));
+  padding-bottom: var(--vl-safe-bottom, env(safe-area-inset-bottom, 0px));
+  background-color: var(--bg-statusbar);
+  color: var(--text-statusbar);
+  font-size: 11px;
+  user-select: none;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.vl-status-left,
+.vl-status-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.vl-status-brand {
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--pane-pad);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.vl-status-brand.t-primary {
+  background-color: var(--accent-primary);
+  color: var(--accent-primary-ink);
+}
+
+.vl-status-brand.t-secondary {
+  background-color: var(--accent-secondary);
+  color: var(--accent-secondary-ink);
+}
+
+/* ── VlBreadcrumb ─────────────────────────────────────────────────────────── */
+.vl-breadcrumb-bar {
+  height: calc(var(--ui-row-height) + 2px);
+  min-height: calc(var(--ui-row-height) + 2px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  background-color: var(--bg-base);
+  font-size: var(--ui-font-md);
+  user-select: none;
+  gap: 12px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.vl-breadcrumbs {
+  flex: 1 1 0%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.vl-crumb-sep,
+.vl-crumb-text {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.vl-crumb-link {
+  color: var(--text-muted);
+  font-size: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: color 0.16s var(--ease-standard);
+}
+
+.vl-crumb-link:hover {
+  color: var(--accent-primary-text);
+}
+
+.vl-crumb-text.active {
+  color: var(--text-primary);
+  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vl-breadcrumb-trailing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* ── VlSteps ──────────────────────────────────────────────────────────────── */
+.vl-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 8px;
+}
+
+.vl-steps.dir-horizontal {
+  flex-direction: row;
+  align-items: flex-start;
+  overflow-x: auto;
+}
+
+.vl-steps.dir-vertical {
+  flex-direction: column;
+}
+
+.vl-step {
+  flex: 1;
+  min-width: 110px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vl-steps.dir-vertical .vl-step {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 10px;
+  min-height: 52px;
+}
+
+.vl-step.clickable {
+  cursor: pointer;
+}
+
+.vl-step-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vl-steps.dir-vertical .vl-step-head {
+  flex-direction: column;
+}
+
+.vl-step-node {
+  width: 26px;
+  height: 26px;
+  border-radius: 0px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--ui-font-xs);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background-color: var(--bg-chip);
+  color: var(--text-muted);
+  border: 1px solid var(--divider-strong);
+  flex-shrink: 0;
+  transition:
+    border-radius 0.22s var(--ease-decel),
+    background-color 0.15s var(--ease-decel),
+    color 0.15s var(--ease-decel);
+}
+
+.vl-step-node.is-process {
+  border-radius: 13px;
+}
+
+.vl-step.st-finish .vl-step-node {
+  background-color: var(--accent-primary-soft);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary-text);
+}
+
+.vl-step.st-process .vl-step-node {
+  background-color: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary-ink);
+}
+
+.vl-steps.t-secondary .vl-step.st-finish .vl-step-node {
+  background-color: var(--accent-secondary-soft);
+  border-color: var(--accent-secondary);
+  color: var(--accent-secondary-text);
+}
+
+.vl-steps.t-secondary .vl-step.st-process .vl-step-node {
+  background-color: var(--accent-secondary);
+  border-color: var(--accent-secondary);
+  color: var(--accent-secondary-ink);
+}
+
+.vl-step.st-error .vl-step-node {
+  background-color: var(--accent-danger-soft);
+  border-color: var(--accent-danger);
+  color: var(--accent-danger-text);
+}
+
+.vl-step-rail {
+  flex: 1;
+  height: 2px;
+  background-color: var(--divider-hairline);
+}
+
+.vl-steps.dir-vertical .vl-step-rail {
+  width: 2px;
+  min-height: 20px;
+  height: auto;
+}
+
+.vl-step.st-finish .vl-step-rail {
+  background-color: var(--accent-primary);
+}
+
+.vl-steps.t-secondary .vl-step.st-finish .vl-step-rail {
+  background-color: var(--accent-secondary);
+}
+
+.vl-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 8px;
+}
+
+.vl-step-title {
+  font-size: var(--ui-font-sm);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.vl-step.st-wait .vl-step-title {
+  color: var(--text-muted);
+}
+
+.vl-step-desc {
+  margin: 0;
+  font-size: var(--ui-font-xs);
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+/* ── VlPagination ─────────────────────────────────────────────────────────── */
+.vl-pagination {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  user-select: none;
+  flex-wrap: wrap;
+}
+
+.vl-page-nav {
+  height: 30px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--ui-font-sm);
+  font-weight: 700;
+  background-color: var(--bg-chip);
+  color: var(--text-primary);
+  transition: background-color 0.18s var(--ease-nonlinear), color 0.18s var(--ease-nonlinear);
+}
+
+.vl-page-nav:not(:disabled):hover {
+  background-color: var(--accent-primary);
+  color: var(--accent-primary-ink);
+}
+
+.vl-page-nav:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.vl-page-nums {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.vl-page-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 0px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--ui-font-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background-color: var(--bg-chip);
+  color: var(--text-secondary);
+  transition:
+    border-radius 0.22s var(--ease-decel),
+    background-color 0.14s var(--ease-decel),
+    color 0.14s var(--ease-decel);
+}
+
+.vl-page-num:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.vl-page-num.active {
+  border-radius: 15px;
+  background-color: var(--accent-primary);
+  color: var(--accent-primary-ink);
+}
+
+.vl-page-ellipsis {
+  padding: 0 4px;
+  font-size: var(--ui-font-sm);
+  color: var(--text-muted);
+}
+
+/* ── VlWindowControls ─────────────────────────────────────────────────────── */
+.vl-window-controls {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.vl-window-controls.fill-height {
+  height: 100%;
+  align-self: stretch;
+}
+
+/* ── VlBackTop ────────────────────────────────────────────────────────────── */
+.vl-back-top {
+  position: fixed;
+  right: calc(20px + var(--vl-safe-right, env(safe-area-inset-right, 0px)));
+  z-index: 80;
+  width: 42px;
+  height: 42px;
+  border-radius: 0px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--accent-primary);
+  color: var(--accent-primary-ink);
+  cursor: pointer;
+  transition:
+    border-radius 0.22s var(--ease-decel),
+    transform 0.2s var(--ease-decel),
+    background-color 0.14s var(--ease-decel);
+}
+
+.vl-back-top.t-secondary {
+  background-color: var(--accent-secondary);
+  color: var(--accent-secondary-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vl-back-top:hover {
+    border-radius: 21px;
+    transform: translateY(-2px);
+  }
+}
+
+.vl-back-top:active {
+  border-radius: 21px;
+}
+
+/* ── VlCollapsibleMobileBar ───────────────────────────────────────────────── */
+.vl-collapsible-bar {
+  position: relative;
+  z-index: 15;
+  flex-shrink: 0;
+  background-color: var(--bg-base);
+  padding-top: var(--vl-safe-top, env(safe-area-inset-top, 0px));
+  border-bottom: 1px solid transparent;
+  user-select: none;
+  transition: border-color 0.18s var(--ease-decel);
+}
+
+.vl-collapsible-bar.show-divider {
+  border-bottom-color: var(--divider-hairline);
+}
+
+.vl-cmb-main {
+  position: relative;
+  overflow: hidden;
+  transition: height 0.24s var(--ease-decel);
+}
+
+.vl-cmb-top-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 var(--pane-pad);
+}
+
+.vl-cmb-leading,
+.vl-cmb-trailing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.vl-cmb-inline-title-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  transition: opacity 0.16s ease;
+}
+
+.vl-cmb-inline-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vl-cmb-hero {
+  position: absolute;
+  left: var(--pane-pad);
+  right: var(--pane-pad);
+  bottom: 10px;
+  pointer-events: none;
+}
+
+.vl-cmb-hero-title {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.vl-cmb-hero-sub {
+  margin-top: 2px;
+  font-size: var(--ui-font-xs);
+  color: var(--text-muted);
+}
+
+.vl-cmb-bottom {
+  padding: 0 var(--pane-pad) 8px var(--pane-pad);
+}
+
+/* ── VlBlurredEdgeScrim ───────────────────────────────────────────────────── */
+.vl-edge-scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.vl-edge-scrim.edge-top {
+  top: 0;
+  background: linear-gradient(to bottom, var(--vl-scrim-color, var(--bg-base)), transparent);
+}
+
+.vl-edge-scrim.edge-bottom {
+  bottom: 0;
+  background: linear-gradient(to top, var(--vl-scrim-color, var(--bg-base)), transparent);
+}

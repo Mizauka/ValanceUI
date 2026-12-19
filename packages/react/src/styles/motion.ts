@@ -1,3 +1,5 @@
+import { useRef } from 'react'
+
 /**
  * Valance UI — Motion Curves, Durations, Reduced Motion, and Focus Memory
  * Ported 1:1 from ValanceUIFlutter `lib/src/theme/motion.dart`.
@@ -91,5 +93,7 @@ export class VlFocusMemory {
 }
 
 export function useFocusMemory(): VlFocusMemory {
-  return new VlFocusMemory()
+  const ref = useRef<VlFocusMemory | null>(null)
+  if (!ref.current) ref.current = new VlFocusMemory()
+  return ref.current
 }

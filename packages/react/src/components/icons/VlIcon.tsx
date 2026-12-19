@@ -6,6 +6,7 @@ export interface VlIconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
   size?: number | string
   strokeWidth?: number
   spin?: boolean
+  color?: string
 }
 
 function toReactSvgAttrs(attrs: Record<string, string | number>): Record<string, string | number> {
@@ -18,22 +19,22 @@ function toReactSvgAttrs(attrs: Record<string, string | number>): Record<string,
 }
 
 export const VlIcon = forwardRef<SVGSVGElement, VlIconProps>(function VlIcon(
-  { name, size = 16, strokeWidth = 1.8, spin = false, className = '', ...rest },
+  { name, size = 16, strokeWidth, spin = false, color, style, className = '', ...rest },
   ref,
 ) {
-  const nodes = ICON_REGISTRY[name] ?? ICON_REGISTRY['info'] ?? []
+  const nodes = ICON_REGISTRY[name] ?? ICON_REGISTRY['help-circle'] ?? ICON_REGISTRY['info'] ?? []
   return (
     <svg
       ref={ref}
       width={size}
       height={size}
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
+      strokeWidth={strokeWidth}
       aria-hidden={rest['aria-label'] ? undefined : true}
+      style={color ? { color, ...style } : style}
       className={`vl-icon${spin ? ' is-spin' : ''} ${className}`.trim()}
       {...rest}
     >

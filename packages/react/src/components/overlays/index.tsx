@@ -1,590 +1,269 @@
+import '../../styles/overlays.css'
 import {
+  useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type CSSProperties,
-  type PointerEvent as ReactPointerEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { VlIcon } from '../icons/VlIcon'
 import type { IconName } from '../icons/iconRegistry'
-import { VlButton, VlIconButton, VlKbd } from '../primitives'
+import { VlButton, VlIconButton, VlMotionOverlay } from '../primitives'
 import { useBackHandler } from '../../hooks/useBackNavigation'
-import { useToast } from '../../hooks/useToast'
-import { vlRubberBand } from '../../styles/vlSpring'
-import { useDockStyle, vlConcentricFloatingTopRadius, type VlDockStyle } from './vlDockSheetMetrics'
+import { useLocale } from '../../hooks/useLocale'
+import { useToast, type ToastMessage } from '../../hooks/useToast'
+import { useFocusMemory } from '../../styles/motion'
+import type { VlSourceRect } from './VlPushPage'
+
+export {
+  VlDockSheet,
+  type DockSheetDetent,
+  type DockSheetMorphState,
+  type VlDockSheetProps,
+} from './VlDockSheet'
+export { VlSheet, type VlSheetProps } from './VlSheet'
+export {
+  VlCommandPalette,
+  type CommandPaletteItem,
+  type VlCommandPaletteProps,
+} from './VlCommandPalette'
+export {
+  VlPushPage,
+  VlPushPageDelayedContent,
+  type VlSourceRect,
+  type VlPushPageProps,
+} from './VlPushPage'
 
 // ─── VlDialog ────────────────────────────────────────────────────────
 export interface VlDialogProps {
   open: boolean
   onClose?: () => void
-  title?: string
-  subtitle?: string
-  width?: number | string
+  onOpenChange?: (open: boolean) => void
+  title: string
+  description?: string
+  tone?: 'primary' | 'secondary' | 'danger' | 'default'
+  width?: string
+  contained?: boolean
+  closeOnBackdrop?: boolean
+  showCloseButton?: boolean
+  sourceRect?: VlSourceRect | null
+  backProgress?: number
   footer?: ReactNode
-  children: ReactNode
+  children?: ReactNode
   className?: string
 }
 
 export function VlDialog({
   open,
   onClose,
+  onOpenChange,
   title,
-  subtitle,
-  width,
+  description,
+  tone = 'primary',
+  width = '440px',
+  contained = false,
+  closeOnBackdrop = true,
+  showCloseButton = true,
+  sourceRect = null,
+  backProgress = 0,
   footer,
   children,
   className = '',
 }: VlDialogProps) {
-  useBackHandler(open, () => {
+  const { messages } = useLocale()
+  const focusMem = useFocusMemory()
+  const isClient = typeof window !== 'undefined'
+  const resolvedTone = tone === 'default' ? 'primary' : tone
+
+  const close = useCallback(() => {
+    onOpenChange?.(false)
     onClose?.()
-    return true
-  }, 50)
+  }, [onClose, onOpenChange])
+
+  useBackHandler(
+    open && !contained,
+    () => {
+      close()
+      return true
+    },
+    300,
+  )
+
+  const prevOpenRef = useRef(open)
+  useEffect(() => {
+    if (open && !prevOpenRef.current) focusMem.capture()
+    else if (!open && prevOpenRef.current) focusMem.restore()
+    prevOpenRef.current = open
+  }, [open, focusMem])
 
   useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose?.()
+    if (!isClient) return
+    const onKeydown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && open) close()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+    window.addEventListener('keydown', onKeydown)
+    return () => window.removeEventListener('keydown', onKeydown)
+  }, [isClient, open, close])
 
   if (!open) return null
-  return (
+
+  const cardStyle: CSSProperties = {
+    width: `min(100%, ${width})`,
+  }
+  if (backProgress > 0.001) {
+    const p = Math.max(0, Math.min(1, backProgress))
+    cardStyle.transform = `scale(${(1 - 0.08 * p).toFixed(4)})`
+    cardStyle.opacity = Number((1 - 0.25 * p).toFixed(3))
+  }
+
+  const content = (
     <div
-      className="vl-overlay-backdrop"
-      role="presentation"
+      className={`vl-dialog-overlay shape-rect${contained ? ' contained' : ''}`}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose?.()
+        if (e.target === e.currentTarget && closeOnBackdrop) close()
       }}
     >
-      <div
+      <section
+        className={`vl-dialog-card shape-rect t-${resolvedTone}${sourceRect ? ' from-source' : ''} ${className}`.trim()}
+        style={cardStyle}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`vl-dialog ${className}`.trim()}
-        style={width ? { width } : undefined}
       >
-        {(title || onClose) && (
-          <div className="vl-panel-header">
-            <div>
-              {title && <strong style={{ fontSize: 15 }}>{title}</strong>}
-              {subtitle && (
-                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{subtitle}</div>
-              )}
+        <VlMotionOverlay className="vl-dialog-inner">
+          <div className="vl-dialog-top-bar shape-rect" />
+
+          <header className="vl-dialog-head">
+            <div className="vl-dialog-titles">
+              <h3 className="vl-dialog-title">{title}</h3>
+              {description && <p className="vl-dialog-desc">{description}</p>}
             </div>
-            {onClose && <VlIconButton icon="close" size="sm" onClick={onClose} aria-label="Close" />}
-          </div>
-        )}
-        <div style={{ padding: 16, flex: 1, overflowY: 'auto' }}>{children}</div>
-        {footer && (
-          <div
-            style={{
-              padding: '12px 16px',
-              borderTop: '1px solid var(--divider-hairline)',
-              display: 'flex',
-              justifyContent: 'flex-end',
-              gap: 8,
-            }}
-          >
-            {footer}
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
+            {showCloseButton && (
+              <VlIconButton
+                icon="close"
+                size="sm"
+                morphOnHover
+                title={messages.common.close}
+                aria-label={messages.common.close}
+                className="vl-dialog-close"
+                onClick={close}
+              />
+            )}
+          </header>
 
-// ─── VlSheet (Swipe-to-Dismiss Bottom/Right Sheet) ───────────────────
-export interface VlSheetProps {
-  open: boolean
-  onClose?: () => void
-  title?: string
-  placement?: 'bottom' | 'right'
-  footer?: ReactNode
-  children: ReactNode
-  className?: string
-}
-
-export function VlSheet({
-  open,
-  onClose,
-  title,
-  placement = 'bottom',
-  footer,
-  children,
-  className = '',
-}: VlSheetProps) {
-  const [dragOffset, setDragOffset] = useState(0)
-  const [dragging, setDragging] = useState(false)
-  const dragRef = useRef<{ pointerId: number; start: number; last: number; lastT: number; v: number } | null>(null)
-
-  useBackHandler(open, () => {
-    onClose?.()
-    return true
-  }, 40)
-
-  useEffect(() => {
-    if (!open) {
-      setDragOffset(0)
-      setDragging(false)
-      return
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose?.()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
-
-  if (!open) return null
-
-  const onHandleDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    e.currentTarget.setPointerCapture?.(e.pointerId)
-    const coord = placement === 'bottom' ? e.clientY : e.clientX
-    dragRef.current = { pointerId: e.pointerId, start: coord, last: coord, lastT: performance.now(), v: 0 }
-    setDragging(true)
-  }
-
-  const onHandleMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const d = dragRef.current
-    if (!d || d.pointerId !== e.pointerId) return
-    const coord = placement === 'bottom' ? e.clientY : e.clientX
-    const now = performance.now()
-    const dt = Math.max(1, now - d.lastT)
-    d.v = ((coord - d.last) / dt) * 1000
-    d.last = coord
-    d.lastT = now
-    const raw = coord - d.start
-    setDragOffset(raw < 0 ? vlRubberBand(raw, 28, 0.45) : raw)
-  }
-
-  const onHandleUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const d = dragRef.current
-    if (!d || d.pointerId !== e.pointerId) return
-    dragRef.current = null
-    setDragging(false)
-    if (dragOffset > 90 || d.v > 480) {
-      setDragOffset(0)
-      onClose?.()
-    } else {
-      setDragOffset(0)
-    }
-  }
-
-  const backdropAlpha = Math.max(0.08, 0.36 * (1 - Math.max(0, dragOffset) / 360))
-  const sheetTransform =
-    placement === 'bottom'
-      ? `translate3d(0, ${dragOffset.toFixed(1)}px, 0)`
-      : `translate3d(${dragOffset.toFixed(1)}px, 0, 0)`
-
-  return (
-    <div
-      className={`vl-sheet-backdrop is-${placement}`}
-      role="presentation"
-      style={{ background: `rgba(15, 20, 22, ${backdropAlpha.toFixed(3)})` }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose?.()
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className={`vl-sheet is-${placement}${dragging ? ' is-dragging' : ''} ${className}`.trim()}
-        style={{
-          transform: dragOffset !== 0 ? sheetTransform : undefined,
-          transition: dragging ? 'none' : 'transform 260ms var(--ease-decel)',
-        }}
-      >
-        <div
-          className="vl-sheet-handle-zone"
-          onPointerDown={onHandleDown}
-          onPointerMove={onHandleMove}
-          onPointerUp={onHandleUp}
-          onPointerCancel={onHandleUp}
-        >
-          <span className={`vl-sheet-handle${dragging ? ' is-active' : ''}`} />
-        </div>
-        {title && (
-          <div className="vl-sheet-header">
-            <strong style={{ fontSize: 15 }}>{title}</strong>
-            {onClose && <VlIconButton icon="close" size="sm" variant="neutral" onClick={onClose} aria-label="Close" />}
-          </div>
-        )}
-        <div className="vl-sheet-body">{children}</div>
-        {footer && <div className="vl-sheet-footer">{footer}</div>}
-      </div>
-    </div>
-  )
-}
-
-// ─── VlDockSheet (3-Detent Draggable Sheet + Integrated Dock) ────────
-export type DockSheetDetent = 'docked' | 'half' | 'full'
-
-export interface DockSheetMorphState {
-  detent: DockSheetDetent
-  progress: number
-}
-
-export interface VlDockSheetProps {
-  detent?: DockSheetDetent
-  onDetentChange?: (detent: DockSheetDetent) => void
-  onMorphChange?: (state: DockSheetMorphState) => void
-  dockStyle?: VlDockStyle
-  header?: ReactNode
-  dock?: ReactNode
-  children?: ReactNode
-  className?: string
-}
-
-export function VlDockSheet({
-  detent = 'docked',
-  onDetentChange,
-  onMorphChange,
-  dockStyle,
-  header,
-  dock,
-  children,
-  className = '',
-}: VlDockSheetProps) {
-  const inherited = useDockStyle('floating')
-  const mode = dockStyle ?? inherited
-  const expanded = detent !== 'docked'
-  const topRadius = mode === 'floating' ? vlConcentricFloatingTopRadius() : 0
-
-  const [dragging, setDragging] = useState(false)
-  const [dragDy, setDragDy] = useState(0)
-  const dragRef = useRef<{
-    pointerId: number
-    startY: number
-    lastY: number
-    lastT: number
-    vy: number
-    moved: boolean
-  } | null>(null)
-
-  useBackHandler(expanded, () => {
-    onDetentChange?.('docked')
-    return true
-  }, 35)
-
-  useEffect(() => {
-    const progress = detent === 'full' ? 1 : detent === 'half' ? 0.5 : 0
-    onMorphChange?.({ detent, progress })
-  }, [detent, onMorphChange])
-
-  const onHeaderPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return
-    e.currentTarget.setPointerCapture?.(e.pointerId)
-    dragRef.current = {
-      pointerId: e.pointerId,
-      startY: e.clientY,
-      lastY: e.clientY,
-      lastT: performance.now(),
-      vy: 0,
-      moved: false,
-    }
-    setDragging(true)
-    setDragDy(0)
-  }
-
-  const onHeaderPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const d = dragRef.current
-    if (!d || d.pointerId !== e.pointerId) return
-    const dy = e.clientY - d.startY
-    if (Math.abs(dy) > 4) d.moved = true
-    const now = performance.now()
-    const dt = Math.max(1, now - d.lastT)
-    d.vy = ((e.clientY - d.lastY) / dt) * 1000
-    d.lastY = e.clientY
-    d.lastT = now
-    setDragDy(vlRubberBand(dy, 120, 0.65))
-  }
-
-  const onHeaderPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const d = dragRef.current
-    if (!d || d.pointerId !== e.pointerId) return
-    dragRef.current = null
-    setDragging(false)
-    const finalDy = dragDy
-    setDragDy(0)
-
-    if (!d.moved) {
-      onDetentChange?.(detent === 'docked' ? 'half' : detent === 'half' ? 'full' : 'docked')
-      return
-    }
-
-    // Flick up -> expand; flick down -> collapse
-    if (d.vy < -320 || finalDy < -44) {
-      onDetentChange?.(detent === 'docked' ? 'half' : 'full')
-    } else if (d.vy > 320 || finalDy > 44) {
-      onDetentChange?.(detent === 'full' ? 'half' : 'docked')
-    }
-  }
-
-  return (
-    <>
-      {expanded && (
-        <div
-          className="vl-docksheet-backdrop"
-          aria-hidden="true"
-          onClick={() => onDetentChange?.('docked')}
-        />
-      )}
-      <div
-        className={`vl-docksheet is-${mode}${expanded ? ' is-expanded' : ''}${dragging ? ' is-dragging' : ''} ${className}`.trim()}
-        data-detent={detent}
-        style={{
-          left: mode === 'floating' ? 12 : 0,
-          right: mode === 'floating' ? 12 : 0,
-          bottom: mode === 'floating' ? 'calc(12px + var(--vl-safe-bottom, 0px))' : 0,
-          borderTopLeftRadius: expanded ? topRadius : mode === 'floating' ? 28 : 0,
-          borderTopRightRadius: expanded ? topRadius : mode === 'floating' ? 28 : 0,
-          borderBottomLeftRadius: mode === 'floating' ? 28 : 0,
-          borderBottomRightRadius: mode === 'floating' ? 28 : 0,
-          transform: dragDy !== 0 ? `translate3d(0, ${dragDy.toFixed(1)}px, 0)` : undefined,
-          transition: dragging
-            ? 'none'
-            : 'transform 260ms var(--ease-decel), border-radius 240ms var(--ease-decel)',
-        }}
-      >
-        <div
-          className="vl-docksheet-header"
-          onPointerDown={onHeaderPointerDown}
-          onPointerMove={onHeaderPointerMove}
-          onPointerUp={onHeaderPointerUp}
-          onPointerCancel={onHeaderPointerUp}
-        >
-          <span className={`vl-sheet-handle${dragging ? ' is-active' : ''}`} />
-          {header}
-        </div>
-        {expanded && children && (
-          <div
-            className="vl-docksheet-body"
-            style={{ maxHeight: detent === 'full' ? '74dvh' : '44dvh' }}
-          >
-            {children}
-          </div>
-        )}
-        {!expanded && dock && <div className="vl-docksheet-dock-slot">{dock}</div>}
-      </div>
-    </>
-  )
-}
-
-// ─── VlPushPage & VlPushPageDelayedContent ───────────────────────────
-export interface VlSourceRect {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
-export interface VlPushPageProps {
-  open: boolean
-  title?: string
-  subtitle?: string
-  onClose?: () => void
-  trailing?: ReactNode
-  sourceRect?: VlSourceRect | null
-  noDivider?: boolean
-  children: ReactNode
-  className?: string
-}
-
-export function VlPushPage({
-  open,
-  title,
-  subtitle,
-  onClose,
-  trailing,
-  noDivider = false,
-  children,
-  className = '',
-}: VlPushPageProps) {
-  const [edgeDragX, setEdgeDragX] = useState(0)
-  const dragRef = useRef<{ pointerId: number; startX: number; active: boolean } | null>(null)
-
-  useBackHandler(open, () => {
-    onClose?.()
-    return true
-  }, 45)
-
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose?.()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
-
-  if (!open) return null
-
-  return (
-    <div
-      className={`vl-push-page ${className}`.trim()}
-      style={{
-        transform: edgeDragX > 0 ? `translate3d(${edgeDragX}px, 0, 0)` : undefined,
-        transition: edgeDragX > 0 ? 'none' : 'transform 240ms var(--ease-decel)',
-      }}
-      onPointerDown={(e) => {
-        if (e.clientX <= 24) {
-          dragRef.current = { pointerId: e.pointerId, startX: e.clientX, active: true }
-        }
-      }}
-      onPointerMove={(e) => {
-        const d = dragRef.current
-        if (!d || !d.active || d.pointerId !== e.pointerId) return
-        const dx = Math.max(0, e.clientX - d.startX)
-        setEdgeDragX(dx)
-      }}
-      onPointerUp={(e) => {
-        const d = dragRef.current
-        if (!d || d.pointerId !== e.pointerId) return
-        dragRef.current = null
-        if (edgeDragX > 96) {
-          setEdgeDragX(0)
-          onClose?.()
-        } else {
-          setEdgeDragX(0)
-        }
-      }}
-    >
-      <header
-        className="vl-panel-header"
-        style={{
-          minHeight: 54,
-          borderBottom: noDivider ? 'none' : undefined,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-          {onClose && (
-            <VlIconButton
-              icon="chevron-left"
-              variant="neutral"
-              shape="circle"
-              size="md"
-              onClick={onClose}
-              aria-label="Back"
-            />
+          {children !== undefined && children !== null && (
+            <div className="vl-dialog-body">{children}</div>
           )}
-          <div style={{ minWidth: 0 }}>
-            {title && <strong style={{ fontSize: 16, display: 'block' }}>{title}</strong>}
-            {subtitle && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{subtitle}</span>}
-          </div>
-        </div>
-        {trailing}
-      </header>
-      <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>{children}</div>
+
+          {footer && <footer className="vl-dialog-foot">{footer}</footer>}
+        </VlMotionOverlay>
+      </section>
     </div>
   )
-}
 
-export function VlPushPageDelayedContent({
-  delayMs = 0,
-  children,
-}: {
-  delayMs?: number
-  children: ReactNode
-}) {
-  const [ready, setReady] = useState(delayMs <= 0)
-  useEffect(() => {
-    if (delayMs <= 0) {
-      setReady(true)
-      return
-    }
-    const id = setTimeout(() => setReady(true), delayMs)
-    return () => clearTimeout(id)
-  }, [delayMs])
-  return ready ? <>{children}</> : null
+  if (!contained && isClient && typeof document !== 'undefined') {
+    return createPortal(content, document.body)
+  }
+  return content
 }
 
 // ─── VlToast ─────────────────────────────────────────────────────────
-export function VlToast({ className = '' }: { className?: string }) {
-  const { toast, dismiss } = useToast()
-  if (!toast) return null
+export function VlToast({
+  toast,
+  position = 'bottom',
+  contained = false,
+  bottomOffset,
+}: {
+  toast?: ToastMessage | null
+  position?: 'bottom' | 'top'
+  contained?: boolean
+  bottomOffset?: string
+} = {}) {
+  const store = useToast()
+  const activeToast = toast !== undefined ? toast : store.toast
+  if (!activeToast) return null
+
+  const resolvedBottom = activeToast.bottomOffset ?? bottomOffset
+
+  const handleDismiss = () => {
+    if (toast === undefined) store.dismiss()
+  }
+
+  const handleAction = (e: ReactMouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation()
+    const cb = activeToast.onAction
+    handleDismiss()
+    cb?.()
+  }
+
   return (
     <div
+      className={`vl-toast shape-pill t-${activeToast.tone} pos-${position}${contained ? ' contained' : ''}`}
+      style={position === 'bottom' && resolvedBottom ? { bottom: resolvedBottom } : undefined}
       role="status"
-      aria-live="polite"
-      className={`vl-toast ${className}`.trim()}
-      style={{ bottom: toast.bottomOffset ?? '24px' }}
+      onClick={handleDismiss}
     >
-      <span>{toast.text}</span>
-      {toast.actionLabel && (
-        <VlButton
-          size="sm"
-          variant="primary-soft"
-          shape="pill"
-          onClick={() => {
-            toast.onAction?.()
-            dismiss()
-          }}
-        >
-          {toast.actionLabel}
-        </VlButton>
+      <span className="vl-toast-dot shape-circle" aria-hidden="true" />
+      <span className="vl-toast-text">{activeToast.text}</span>
+      {activeToast.actionLabel && (
+        <button type="button" className="vl-toast-action shape-pill" onClick={handleAction}>
+          {activeToast.actionLabel}
+        </button>
       )}
-      <VlIconButton icon="close" size="sm" onClick={dismiss} aria-label="Dismiss" />
     </div>
   )
 }
 
 // ─── VlTooltip ───────────────────────────────────────────────────────
 export function VlTooltip({
+  text,
   content,
+  placement = 'top',
+  shape = 'pill',
   children,
-  className = '',
 }: {
-  content: string
+  text?: string
+  /** Alias for `text` */
+  content?: string
+  placement?: 'top' | 'bottom' | 'left' | 'right'
+  shape?: 'pill' | 'rect'
   children: ReactNode
-  className?: string
 }) {
   const [visible, setVisible] = useState(false)
+  const resolvedText = text ?? content ?? ''
+
   return (
     <span
-      className={className}
-      style={{ position: 'relative', display: 'inline-flex' }}
+      className="vl-tooltip-host"
       onMouseEnter={() => setVisible(true)}
       onMouseLeave={() => setVisible(false)}
       onFocus={() => setVisible(true)}
       onBlur={() => setVisible(false)}
     >
       {children}
-      {visible && content && (
+      {visible && resolvedText && (
         <span
           role="tooltip"
-          style={{
-            position: 'absolute',
-            bottom: 'calc(100% + 6px)',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            padding: '4px 8px',
-            background: 'var(--text-primary)',
-            color: 'var(--bg-base)',
-            fontSize: 11.5,
-            whiteSpace: 'nowrap',
-            zIndex: 100,
-            pointerEvents: 'none',
-          }}
+          className={`vl-tooltip-bubble place-${placement} ${shape === 'pill' ? 'shape-pill' : 'shape-rect'}`}
         >
-          {content}
+          {resolvedText}
         </span>
       )}
     </span>
   )
 }
 
-// ─── VlDropdown, VlPopover, VlPopconfirm, VlContextMenu ──────────────
+// ─── VlDropdown ──────────────────────────────────────────────────────
 export interface DropdownItem {
   id: string
   label: string
   icon?: IconName
   shortcut?: string
   danger?: boolean
+  divider?: boolean
   disabled?: boolean
 }
 
@@ -595,396 +274,429 @@ export function VlDropdown({
   onSelect,
   className = '',
 }: {
-  trigger: ReactNode
+  trigger: ReactNode | ((open: boolean) => ReactNode)
   items: DropdownItem[]
   align?: 'left' | 'right'
-  onSelect?: (id: string) => void
+  onSelect?: (id: string, item: DropdownItem) => void
   className?: string
 }) {
   const [open, setOpen] = useState(false)
   const hostRef = useRef<HTMLDivElement | null>(null)
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const [hoverPillStyle, setHoverPillStyle] = useState<CSSProperties | null>(null)
+  const focusMem = useFocusMemory()
 
-  useBackHandler(open, () => {
+  const closeMenu = useCallback(() => {
     setOpen(false)
-    return true
-  }, 55)
+    setHoverPillStyle(null)
+    focusMem.restore()
+  }, [focusMem])
+
+  useBackHandler(
+    open,
+    () => {
+      closeMenu()
+      return true
+    },
+    55,
+  )
 
   useEffect(() => {
     if (!open) return
-    const onDown = (e: MouseEvent) => {
-      if (hostRef.current && !hostRef.current.contains(e.target as Node)) setOpen(false)
+    const onDocClick = (e: MouseEvent) => {
+      if (hostRef.current && !hostRef.current.contains(e.target as Node)) closeMenu()
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Escape') closeMenu()
     }
-    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('click', onDocClick)
     document.addEventListener('keydown', onKey)
     return () => {
-      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('click', onDocClick)
       document.removeEventListener('keydown', onKey)
     }
-  }, [open])
+  }, [open, closeMenu])
+
+  const onItemHover = (idx: number) => {
+    const el = itemRefs.current[idx]
+    if (!el) {
+      setHoverPillStyle(null)
+      return
+    }
+    setHoverPillStyle({
+      transform: `translate3d(0, ${el.offsetTop}px, 0)`,
+      height: `${el.offsetHeight}px`,
+    })
+  }
+
+  const toggle = () => {
+    if (open) {
+      closeMenu()
+    } else {
+      focusMem.capture()
+      setHoverPillStyle(null)
+      setOpen(true)
+    }
+  }
 
   return (
-    <div ref={hostRef} className={className} style={{ position: 'relative', display: 'inline-block' }}>
-      <span onClick={() => setOpen((v) => !v)}>{trigger}</span>
+    <div ref={hostRef} className={`vl-dropdown-host ${className}`.trim()}>
+      <div className="vl-dropdown-trigger" onClick={toggle}>
+        {typeof trigger === 'function' ? trigger(open) : trigger}
+      </div>
+
       {open && (
-        <div
-          role="menu"
-          className="vl-select-menu"
-          style={{
-            minWidth: 170,
-            left: align === 'left' ? 0 : 'auto',
-            right: align === 'right' ? 0 : 'auto',
-          }}
-        >
-          {items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="menuitem"
-              disabled={item.disabled}
-              className="vl-select-option"
-              style={{ color: item.danger ? 'var(--accent-danger-text)' : undefined }}
-              onClick={() => {
-                onSelect?.(item.id)
-                setOpen(false)
-              }}
-            >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                {item.icon && <VlIcon name={item.icon} size={14} />}
-                <span>{item.label}</span>
-              </span>
-              {item.shortcut && <VlKbd>{item.shortcut}</VlKbd>}
-            </button>
-          ))}
+        <div className={`vl-dropdown-menu shape-rect align-${align}`} role="menu">
+          {hoverPillStyle && (
+            <span
+              className="vl-dropdown-hover-pill shape-pill"
+              style={hoverPillStyle}
+              aria-hidden="true"
+            />
+          )}
+          {items.map((item, idx) =>
+            item.divider ? (
+              <div key={item.id} className="vl-dropdown-divider" role="separator" />
+            ) : (
+              <button
+                key={item.id}
+                ref={(el) => {
+                  itemRefs.current[idx] = el
+                }}
+                type="button"
+                role="menuitem"
+                className={`vl-dropdown-item shape-pill${item.danger ? ' danger' : ''}${item.disabled ? ' disabled' : ''}`}
+                style={
+                  idx < 8 ? ({ ['--vl-dd-delay' as string]: `${idx * 18}ms` } as CSSProperties) : undefined
+                }
+                disabled={item.disabled}
+                onMouseEnter={() => !item.disabled && onItemHover(idx)}
+                onClick={() => {
+                  if (item.disabled) return
+                  onSelect?.(item.id, item)
+                  closeMenu()
+                }}
+              >
+                {item.icon && <VlIcon name={item.icon} size={13} />}
+                <span className="vl-dropdown-label">{item.label}</span>
+                {item.shortcut && <span className="vl-dropdown-shortcut">{item.shortcut}</span>}
+              </button>
+            ),
+          )}
         </div>
       )}
     </div>
   )
 }
 
+// ─── VlPopover ───────────────────────────────────────────────────────
 export function VlPopover({
-  trigger,
-  content,
-  align = 'left',
+  title,
+  placement = 'bottom-start',
+  triggerMode = 'click',
+  width = '260px',
+  closable = false,
   open: controlledOpen,
   onOpenChange,
+  trigger,
+  content,
+  children,
   className = '',
 }: {
-  trigger: ReactNode
-  content: ReactNode
-  align?: 'left' | 'right'
+  title?: string
+  placement?: 'bottom-start' | 'bottom-end' | 'top-start' | 'top-end'
+  triggerMode?: 'click' | 'hover'
+  width?: string
+  closable?: boolean
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  trigger: ReactNode | ((open: boolean) => ReactNode)
+  content?: ReactNode | ((close: () => void) => ReactNode)
+  children?: ReactNode | ((close: () => void) => ReactNode)
   className?: string
 }) {
-  const [innerOpen, setInnerOpen] = useState(false)
+  const { messages } = useLocale()
+  const focusMem = useFocusMemory()
+  const [internalOpen, setInternalOpen] = useState(false)
   const hostRef = useRef<HTMLDivElement | null>(null)
-  const isOpen = controlledOpen ?? innerOpen
-  const setOpen = (next: boolean) => {
-    setInnerOpen(next)
-    onOpenChange?.(next)
-  }
+  const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const isOpen = controlledOpen !== undefined ? controlledOpen : internalOpen
+
+  const setOpen = useCallback(
+    (next: boolean) => {
+      if (controlledOpen === undefined) setInternalOpen(next)
+      onOpenChange?.(next)
+    },
+    [controlledOpen, onOpenChange],
+  )
+
+  const prevOpenRef = useRef(isOpen)
+  useEffect(() => {
+    if (triggerMode === 'click') {
+      if (isOpen && !prevOpenRef.current) focusMem.capture()
+      else if (!isOpen && prevOpenRef.current) focusMem.restore()
+    }
+    prevOpenRef.current = isOpen
+  }, [isOpen, triggerMode, focusMem])
 
   useEffect(() => {
     if (!isOpen) return
-    const onDown = (e: MouseEvent) => {
+    const onDocDown = (e: MouseEvent) => {
       if (hostRef.current && !hostRef.current.contains(e.target as Node)) setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false)
     }
-    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('mousedown', onDocDown)
     document.addEventListener('keydown', onKey)
     return () => {
-      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('mousedown', onDocDown)
       document.removeEventListener('keydown', onKey)
     }
-  }, [isOpen]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isOpen, setOpen])
+
+  useEffect(
+    () => () => {
+      if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current)
+    },
+    [],
+  )
+
+  const bodySource = content ?? children
+  const closeFn = () => setOpen(false)
 
   return (
-    <div ref={hostRef} className={className} style={{ position: 'relative', display: 'inline-block' }}>
-      <span onClick={() => setOpen(!isOpen)}>{trigger}</span>
+    <div
+      ref={hostRef}
+      className={`vl-popover-host ${className}`.trim()}
+      onMouseEnter={() => {
+        if (triggerMode !== 'hover') return
+        if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current)
+        setOpen(true)
+      }}
+      onMouseLeave={() => {
+        if (triggerMode !== 'hover') return
+        if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current)
+        hoverTimerRef.current = setTimeout(() => setOpen(false), 140)
+      }}
+    >
+      <div
+        className="vl-popover-trigger"
+        onClick={() => triggerMode === 'click' && setOpen(!isOpen)}
+      >
+        {typeof trigger === 'function' ? trigger(isOpen) : trigger}
+      </div>
+
       {isOpen && (
         <div
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 6px)',
-            left: align === 'left' ? 0 : 'auto',
-            right: align === 'right' ? 0 : 'auto',
-            zIndex: 80,
-            padding: 12,
-            background: 'var(--bg-elevated)',
-            border: '1px solid var(--divider-strong)',
-          }}
+          className={`vl-popover-panel shape-rect pos-${placement}`}
+          style={{ width }}
+          role="dialog"
         >
-          {content}
+          {(title || closable) && (
+            <div className="vl-popover-head">
+              <span className="vl-popover-title">{title}</span>
+              {closable && (
+                <button
+                  type="button"
+                  className="vl-popover-close shape-circle"
+                  aria-label={messages.common.close}
+                  onClick={closeFn}
+                >
+                  <VlIcon name="close" size={10} />
+                </button>
+              )}
+            </div>
+          )}
+          <div className="vl-popover-body">
+            {typeof bodySource === 'function' ? bodySource(closeFn) : bodySource}
+          </div>
         </div>
       )}
     </div>
   )
 }
 
+// ─── VlPopconfirm ────────────────────────────────────────────────────
 export function VlPopconfirm({
   title,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  description,
+  confirmText,
+  confirmLabel,
+  cancelText,
+  cancelLabel,
+  tone = 'danger',
+  align = 'left',
   onConfirm,
+  onCancel,
   children,
+  className = '',
 }: {
   title: string
+  description?: string
+  confirmText?: string
   confirmLabel?: string
+  cancelText?: string
   cancelLabel?: string
+  tone?: 'danger' | 'warning' | 'primary'
+  align?: 'left' | 'right'
   onConfirm?: () => void
+  onCancel?: () => void
   children: ReactNode
+  className?: string
 }) {
+  const { messages } = useLocale()
+  const focusMem = useFocusMemory()
   const [open, setOpen] = useState(false)
+  const hostRef = useRef<HTMLDivElement | null>(null)
+
+  const prevOpenRef = useRef(open)
+  useEffect(() => {
+    if (open && !prevOpenRef.current) focusMem.capture()
+    else if (!open && prevOpenRef.current) focusMem.restore()
+    prevOpenRef.current = open
+  }, [open, focusMem])
+
+  useEffect(() => {
+    if (!open) return
+    const onDocClick = (e: MouseEvent) => {
+      if (hostRef.current && !hostRef.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDocClick)
+    return () => document.removeEventListener('mousedown', onDocClick)
+  }, [open])
+
   return (
-    <VlPopover
-      open={open}
-      onOpenChange={setOpen}
-      trigger={children}
-      content={
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 180 }}>
-          <div style={{ fontSize: 13, fontWeight: 600 }}>{title}</div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
-            <VlButton size="sm" variant="outline" onClick={() => setOpen(false)}>
-              {cancelLabel}
-            </VlButton>
+    <div ref={hostRef} className={`vl-popconfirm-host ${className}`.trim()}>
+      <div className="vl-popconfirm-trigger" onClick={() => setOpen((v) => !v)}>
+        {children}
+      </div>
+
+      {open && (
+        <div className={`vl-popconfirm-box shape-rect t-${tone} align-${align}`} role="alertdialog">
+          <div className="vl-popconfirm-top">
+            <VlIcon name="warning" size={15} className="vl-popconfirm-icon" />
+            <div className="vl-popconfirm-copy">
+              <strong className="vl-popconfirm-title">{title}</strong>
+              {description && <p className="vl-popconfirm-desc">{description}</p>}
+            </div>
+          </div>
+
+          <div className="vl-popconfirm-actions">
             <VlButton
-              size="sm"
-              variant="danger"
+              size="xs"
+              variant="neutral"
+              shape="morph"
+              className="vl-pc-btn cancel"
               onClick={() => {
-                onConfirm?.()
                 setOpen(false)
+                onCancel?.()
               }}
             >
-              {confirmLabel}
+              {cancelText ?? cancelLabel ?? messages.common.cancel}
+            </VlButton>
+            <VlButton
+              size="xs"
+              variant={tone === 'primary' ? 'primary' : 'danger'}
+              shape="morph"
+              className="vl-pc-btn confirm"
+              onClick={() => {
+                setOpen(false)
+                onConfirm?.()
+              }}
+            >
+              {confirmText ?? confirmLabel ?? messages.common.confirm}
             </VlButton>
           </div>
         </div>
-      }
-    />
-  )
-}
-
-export function VlContextMenu({
-  items,
-  onSelect,
-  children,
-}: {
-  items: DropdownItem[]
-  onSelect?: (id: string) => void
-  children: ReactNode
-}) {
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
-
-  useEffect(() => {
-    if (!pos) return
-    const close = () => setPos(null)
-    window.addEventListener('pointerdown', close)
-    return () => window.removeEventListener('pointerdown', close)
-  }, [pos])
-
-  return (
-    <div
-      onContextMenu={(e) => {
-        e.preventDefault()
-        setPos({ x: e.clientX, y: e.clientY })
-      }}
-    >
-      {children}
-      {pos && (
-        <div
-          role="menu"
-          className="vl-select-menu"
-          style={
-            {
-              position: 'fixed',
-              top: pos.y,
-              left: pos.x,
-              right: 'auto',
-              minWidth: 165,
-              zIndex: 920,
-            } as CSSProperties
-          }
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          {items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="menuitem"
-              className="vl-select-option"
-              style={{ color: item.danger ? 'var(--accent-danger-text)' : undefined }}
-              onClick={() => {
-                onSelect?.(item.id)
-                setPos(null)
-              }}
-            >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                {item.icon && <VlIcon name={item.icon} size={14} />}
-                <span>{item.label}</span>
-              </span>
-            </button>
-          ))}
-        </div>
       )}
     </div>
   )
 }
 
-// ─── VlCommandPalette (Grouped + Full Keyboard Nav) ──────────────────
-export interface CommandPaletteItem {
-  id: string
-  label: string
-  subtitle?: string
-  excerpt?: string
-  category?: string
-  badge?: string
-  icon?: IconName
-  shortcut?: string
-  keywords?: string[]
-}
-
-export interface VlCommandPaletteProps {
-  open: boolean
-  onClose?: () => void
-  items: CommandPaletteItem[]
-  onSelect?: (item: CommandPaletteItem) => void
-  placeholder?: string
-  emptyText?: string
-}
-
-export function VlCommandPalette({
-  open,
-  onClose,
+// ─── VlContextMenu ───────────────────────────────────────────────────
+export function VlContextMenu({
   items,
+  disabled = false,
   onSelect,
-  placeholder = 'Search commands...',
-  emptyText = 'No matching commands',
-}: VlCommandPaletteProps) {
-  const [query, setQuery] = useState('')
-  const [activeIdx, setActiveIdx] = useState(0)
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return items
-    return items.filter(
-      (i) =>
-        i.label.toLowerCase().includes(q) ||
-        i.subtitle?.toLowerCase().includes(q) ||
-        i.category?.toLowerCase().includes(q) ||
-        i.excerpt?.toLowerCase().includes(q) ||
-        i.keywords?.some((k) => k.toLowerCase().includes(q)),
-    )
-  }, [items, query])
+  children,
+  className = '',
+}: {
+  items: DropdownItem[]
+  disabled?: boolean
+  onSelect?: (id: string, item: DropdownItem) => void
+  children: ReactNode
+  className?: string
+}) {
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
+  const menuRef = useRef<HTMLDivElement | null>(null)
+  const isClient = typeof window !== 'undefined'
 
   useEffect(() => {
-    if (!open) {
-      setQuery('')
-      setActiveIdx(0)
+    if (!pos) return
+    const onDocDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setPos(null)
     }
-  }, [open])
-
-  useEffect(() => {
-    setActiveIdx(0)
-  }, [query])
-
-  useBackHandler(open, () => {
-    onClose?.()
-    return true
-  }, 60)
-
-  if (!open) return null
-
-  const grouped: Array<{ category: string; entries: Array<{ item: CommandPaletteItem; flatIdx: number }> }> = []
-  const byCat = new Map<string, Array<{ item: CommandPaletteItem; flatIdx: number }>>()
-  filtered.forEach((item, flatIdx) => {
-    const cat = item.category ?? ''
-    if (!byCat.has(cat)) {
-      const arr: Array<{ item: CommandPaletteItem; flatIdx: number }> = []
-      byCat.set(cat, arr)
-      grouped.push({ category: cat, entries: arr })
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPos(null)
     }
-    byCat.get(cat)!.push({ item, flatIdx })
-  })
+    document.addEventListener('mousedown', onDocDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDocDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [pos])
+
+  const menu = pos && (
+    <div
+      ref={menuRef}
+      role="menu"
+      className="vl-ctx-menu shape-rect"
+      style={{ left: `${pos.x}px`, top: `${pos.y}px` }}
+    >
+      {items.map((item) =>
+        item.divider ? (
+          <div key={item.id} className="vl-ctx-divider" />
+        ) : (
+          <button
+            key={item.id}
+            type="button"
+            role="menuitem"
+            className={`vl-ctx-item shape-rect${item.danger ? ' danger' : ''}${item.disabled ? ' disabled' : ''}`}
+            disabled={item.disabled}
+            onClick={() => {
+              if (item.disabled) return
+              onSelect?.(item.id, item)
+              setPos(null)
+            }}
+          >
+            {item.icon && <VlIcon name={item.icon} size={13} />}
+            <span className="vl-ctx-label">{item.label}</span>
+            {item.shortcut && <span className="vl-ctx-shortcut">{item.shortcut}</span>}
+          </button>
+        ),
+      )}
+    </div>
+  )
 
   return (
     <div
-      className="vl-overlay-backdrop"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose?.()
+      className={`vl-ctx-trigger ${className}`.trim()}
+      onContextMenu={(e) => {
+        if (disabled || !isClient) return
+        e.preventDefault()
+        const vw = window.innerWidth || 1024
+        const vh = window.innerHeight || 768
+        setPos({
+          x: Math.max(8, Math.min(e.clientX, vw - 208)),
+          y: Math.max(8, Math.min(e.clientY, vh - 220)),
+        })
       }}
     >
-      <div role="dialog" aria-modal="true" className="vl-dialog vl-cmd-dialog">
-        <div className="vl-cmd-head">
-          <VlIcon name="search" size={16} style={{ color: 'var(--text-muted)' }} />
-          <input
-            autoFocus
-            value={query}
-            placeholder={placeholder}
-            className="vl-input"
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                e.preventDefault()
-                onClose?.()
-              } else if (e.key === 'ArrowDown') {
-                e.preventDefault()
-                setActiveIdx((i) => Math.min(Math.max(0, filtered.length - 1), i + 1))
-              } else if (e.key === 'ArrowUp') {
-                e.preventDefault()
-                setActiveIdx((i) => Math.max(0, i - 1))
-              } else if (e.key === 'Enter' && filtered[activeIdx]) {
-                e.preventDefault()
-                onSelect?.(filtered[activeIdx]!)
-                onClose?.()
-              }
-            }}
-          />
-          <VlKbd>ESC</VlKbd>
-        </div>
-
-        <div className="vl-cmd-list">
-          {filtered.length === 0 ? (
-            <div className="vl-select-empty">{emptyText}</div>
-          ) : (
-            grouped.map((grp) => (
-              <div key={grp.category || '__default'}>
-                {grp.category && <div className="vl-cmd-cat">{grp.category}</div>}
-                {grp.entries.map(({ item, flatIdx }) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`vl-select-option${flatIdx === activeIdx ? ' is-highlight' : ''}`}
-                    onMouseEnter={() => setActiveIdx(flatIdx)}
-                    onClick={() => {
-                      onSelect?.(item)
-                      onClose?.()
-                    }}
-                  >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
-                      {item.icon && <VlIcon name={item.icon} size={14} />}
-                      <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                        <span style={{ fontWeight: 600 }}>{item.label}</span>
-                        {(item.subtitle || item.excerpt) && (
-                          <small className="vl-select-desc">{item.subtitle ?? item.excerpt}</small>
-                        )}
-                      </span>
-                    </span>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                      {item.badge && <span className="vl-sidenav-badge">{item.badge}</span>}
-                      {item.shortcut && <VlKbd>{item.shortcut}</VlKbd>}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            ))
-          )}
-        </div>
-      </div>
+      {children}
+      {menu && (isClient && typeof document !== 'undefined' ? createPortal(menu, document.body) : menu)}
     </div>
   )
 }

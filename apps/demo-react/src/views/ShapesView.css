@@ -1,0 +1,137 @@
+.v-shapes {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.v-shapes .controls-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.v-shapes .controls-right {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.v-shapes .inspector-band {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 16px;
+  margin-bottom: 16px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--divider-hairline);
+  border-left: 4px solid var(--accent-secondary);
+}
+
+.v-shapes .inspector-meta {
+  flex: 1;
+  min-width: 220px;
+}
+
+.v-shapes .inspector-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--ui-font-base);
+  color: var(--text-primary);
+}
+
+.v-shapes .zh-sub {
+  font-size: var(--ui-font-sm);
+  color: var(--text-muted);
+}
+
+.v-shapes .inspector-desc {
+  margin: 6px 0 0;
+  font-size: var(--ui-font-sm);
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+.v-shapes .inspector-desc code {
+  font-family: var(--font-mono);
+  background-color: var(--bg-chip);
+  padding: 1px 5px;
+  font-size: var(--ui-font-xs);
+}
+
+.v-shapes .inspector-avatars {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.v-shapes .morph-lab {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 16px;
+  margin-bottom: 16px;
+  background-color: var(--bg-activity);
+  border: 1px solid var(--divider-hairline);
+}
+
+.v-shapes .morph-lab-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.v-shapes .morph-lab-controls {
+  flex: 1;
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.v-shapes .m3-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+}
+
+.v-shapes .m3-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 6px;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--divider-hairline);
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v-shapes .m3-cell:hover {
+    background-color: var(--bg-hover);
+    border-color: var(--divider-strong);
+  }
+}
+
+.v-shapes .m3-cell.active {
+  background-color: var(--accent-primary-soft);
+  border-color: var(--accent-primary);
+}
+
+.v-shapes .m3-name {
+  font-size: var(--ui-font-xs);
+  font-weight: 700;
+  color: var(--text-primary);
+  text-align: center;
+}
+
+.v-shapes .m3-zh {
+  font-size: 10px;
+  color: var(--text-muted);
+}

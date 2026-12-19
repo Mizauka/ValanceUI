@@ -1,0 +1,61 @@
+.v-forms {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.v-forms .two-col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+.v-forms .form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.v-forms .divider-line {
+  height: 1px;
+  background-color: var(--divider-hairline);
+  margin: 2px 0;
+}
+
+.v-forms .pickers-top-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.v-forms .inline-pickers-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.v-forms .picker-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--divider-hairline);
+}
+
+.v-forms .picker-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--ui-font-xs);
+  color: var(--text-primary);
+}
+
+.v-forms .picker-panel-head code {
+  font-family: var(--font-mono);
+  color: var(--accent-primary-text);
+  background-color: var(--accent-primary-soft);
+  padding: 1px 6px;
+}

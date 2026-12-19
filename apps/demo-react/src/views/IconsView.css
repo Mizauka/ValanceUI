@@ -1,0 +1,85 @@
+.v-icons {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.v-icons .icon-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.v-icons .cat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.v-icons .icon-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.v-icons .cat-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--ui-font-base);
+  color: var(--text-primary);
+}
+
+.v-icons .icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+}
+
+.v-icons .icon-tile {
+  padding: 12px 8px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--divider-hairline);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transition:
+    background-color 0.16s var(--ease-nonlinear),
+    border-color 0.16s var(--ease-nonlinear);
+}
+
+.v-icons .icon-tile:hover {
+  background-color: var(--bg-elevated);
+  border-color: var(--accent-primary);
+}
+
+.v-icons .icon-tile:hover .icon-box {
+  border-radius: 22px;
+  background-color: var(--accent-primary);
+  color: var(--accent-primary-ink);
+}
+
+.v-icons .icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 0px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--bg-activity);
+  color: var(--text-primary);
+  transition:
+    border-radius 0.22s var(--ease-decel),
+    background-color 0.14s var(--ease-decel),
+    color 0.14s var(--ease-decel);
+}
+
+.v-icons .icon-name {
+  font-family: var(--font-mono);
+  font-size: var(--ui-font-xs);
+  color: var(--text-secondary);
+  word-break: break-all;
+}

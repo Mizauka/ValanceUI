@@ -34,141 +34,276 @@ function parseHHmm(raw?: string): { h: number; m: number } {
   return { h, m }
 }
 
-// ─── VlCalendar ──────────────────────────────────────────────────────
+// ─── VlCalendar (1:1 Vue Parity) ─────────────────────────────────────
 export interface VlCalendarProps {
   value?: string
   onChange?: (isoDate: string) => void
+  onSelect?: (isoDate: string) => void
   minDate?: string
   maxDate?: string
+  /** Alias for `minDate` */
+  min?: string
+  /** Alias for `maxDate` */
+  max?: string
+  /** 1 = Monday (default, matching Vue), 0 = Sunday */
+  firstDayOfWeek?: 0 | 1
+  /** Alias for `firstDayOfWeek` */
   weekStartsOn?: 0 | 1
   tone?: 'primary' | 'secondary'
   showToday?: boolean
+  embedded?: boolean
   className?: string
 }
 
 export function VlCalendar({
   value,
   onChange,
+  onSelect,
   minDate,
   maxDate,
-  weekStartsOn = 0,
+  min,
+  max,
+  firstDayOfWeek,
+  weekStartsOn,
   tone = 'primary',
   showToday = true,
+  embedded = false,
   className = '',
 }: VlCalendarProps) {
   const { messages } = useLocale()
+  const resolvedFirstDay: 0 | 1 = firstDayOfWeek ?? weekStartsOn ?? 1
+  const resolvedMin = min ?? minDate
+  const resolvedMax = max ?? maxDate
   const todayIso = useMemo(() => toLocalIso(new Date()), [])
   const parsed = useMemo(() => parseIsoDate(value), [value])
 
   const [year, setYear] = useState(() => (parsed ?? new Date()).getFullYear())
-  const [month, setMonth] = useState(() => (parsed ?? new Date()).getMonth())
+  /** 1-based month (1..12, 1:1 with VlCalendar.vue) */
+  const [month, setMonth] = useState(() => (parsed ?? new Date()).getMonth() + 1)
+  const [pickerMode, setPickerMode] = useState<'days' | 'months'>('days')
 
   useEffect(() => {
     if (parsed) {
       setYear(parsed.getFullYear())
-      setMonth(parsed.getMonth())
+      setMonth(parsed.getMonth() + 1)
     }
   }, [value]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const weekdays = useMemo(
-    () => (weekStartsOn === 1 ? messages.calendar.weekdaysMon : messages.calendar.weekdaysSun),
-    [messages.calendar.weekdaysMon, messages.calendar.weekdaysSun, weekStartsOn],
+    () => (resolvedFirstDay === 0 ? messages.calendar.weekdaysSun : messages.calendar.weekdaysMon),
+    [messages.calendar.weekdaysMon, messages.calendar.weekdaysSun, resolvedFirstDay],
+  )
+
+  const monthNames = messages.calendar.months
+
+  const isOutOfBounds = useCallback(
+    (iso: string) => Boolean((resolvedMin && iso < resolvedMin) || (resolvedMax && iso > resolvedMax)),
+    [resolvedMin, resolvedMax],
   )
 
   const cells = useMemo(() => {
-    const rawFirst = new Date(year, month, 1).getDay()
-    const lead = weekStartsOn === 1 ? (rawFirst + 6) % 7 : rawFirst
-    const daysInMonth = new Date(year, month + 1, 0).getDate()
-    const prevDays = new Date(year, month, 0).getDate()
-    const out: Array<{ label: number; iso: string; muted: boolean; disabled: boolean }> = []
+    const firstDate = new Date(year, month - 1, 1)
+    const jsDow = firstDate.getDay()
+    const lead = resolvedFirstDay === 1 ? (jsDow === 0 ? 6 : jsDow - 1) : jsDow
+    const daysInMonth = new Date(year, month, 0).getDate()
+    const prevMonthDays = new Date(year, month - 1, 0).getDate()
+    const prevY = month === 1 ? year - 1 : year
+    const prevM = month === 1 ? 12 : month - 1
+    const nextY = month === 12 ? year + 1 : year
+    const nextM = month === 12 ? 1 : month + 1
 
-    const isOutOfBounds = (iso: string) =>
-      Boolean((minDate && iso < minDate) || (maxDate && iso > maxDate))
+    const fmt = (y: number, m: number, d: number) =>
+      `${String(y).padStart(4, '0')}-${pad2(m)}-${pad2(d)}`
+
+    const out: Array<{ label: number; iso: string; inMonth: boolean; disabled: boolean }> = []
 
     for (let i = lead - 1; i >= 0; i--) {
-      const d = prevDays - i
-      const dt = new Date(year, month - 1, d)
-      const iso = toLocalIso(dt)
-      out.push({ label: d, iso, muted: true, disabled: isOutOfBounds(iso) })
+      const d = prevMonthDays - i
+      const iso = fmt(prevY, prevM, d)
+      out.push({ label: d, iso, inMonth: false, disabled: isOutOfBounds(iso) })
     }
     for (let d = 1; d <= daysInMonth; d++) {
-      const iso = `${year}-${pad2(month + 1)}-${pad2(d)}`
-      out.push({ label: d, iso, muted: false, disabled: isOutOfBounds(iso) })
+      const iso = fmt(year, month, d)
+      out.push({ label: d, iso, inMonth: true, disabled: isOutOfBounds(iso) })
     }
-    const rem = out.length % 7
-    const trail = rem === 0 ? 0 : 7 - rem
-    for (let d = 1; d <= trail; d++) {
-      const dt = new Date(year, month + 1, d)
-      const iso = toLocalIso(dt)
-      out.push({ label: d, iso, muted: true, disabled: isOutOfBounds(iso) })
+    let tailDay = 1
+    while (out.length < 42) {
+      const iso = fmt(nextY, nextM, tailDay)
+      out.push({ label: tailDay, iso, inMonth: false, disabled: isOutOfBounds(iso) })
+      tailDay++
     }
     return out
-  }, [year, month, weekStartsOn, minDate, maxDate])
+  }, [year, month, resolvedFirstDay, isOutOfBounds])
+
+  const stepYear = (delta: number) => setYear((y) => y + delta)
 
   const stepMonth = (delta: number) => {
-    const dt = new Date(year, month + delta, 1)
-    setYear(dt.getFullYear())
-    setMonth(dt.getMonth())
+    let y = year
+    let m = month + delta
+    if (m < 1) {
+      m = 12
+      y--
+    } else if (m > 12) {
+      m = 1
+      y++
+    }
+    setYear(y)
+    setMonth(m)
+  }
+
+  const selectDay = (cell: { iso: string; inMonth: boolean; disabled: boolean }) => {
+    if (cell.disabled) return
+    if (!cell.inMonth) {
+      const p = parseIsoDate(cell.iso)
+      if (p) {
+        setYear(p.getFullYear())
+        setMonth(p.getMonth() + 1)
+      }
+    }
+    onChange?.(cell.iso)
+    onSelect?.(cell.iso)
   }
 
   const jumpToday = () => {
     const now = new Date()
     setYear(now.getFullYear())
-    setMonth(now.getMonth())
-    onChange?.(todayIso)
+    setMonth(now.getMonth() + 1)
+    setPickerMode('days')
+    if (!isOutOfBounds(todayIso)) {
+      onChange?.(todayIso)
+      onSelect?.(todayIso)
+    }
   }
 
   const monthTitle = messages.calendar.formatYearMonth(year, month)
 
   return (
-    <div className={`vl-calendar t-${tone} ${className}`.trim()}>
-      <div className="vl-calendar-head">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <VlIconButton
-            icon="chevron-left"
-            size="sm"
+    <div
+      className={`vl-calendar shape-rect t-${tone}${embedded ? ' is-embedded' : ''} ${className}`.trim()}
+      role="group"
+      aria-label={messages.calendar.ariaLabel}
+    >
+      <div className="vl-cal-head">
+        <button
+          type="button"
+          className="vl-cal-nav shape-circle"
+          aria-label={messages.calendar.prevYear}
+          title={messages.calendar.prevYear}
+          onClick={() => stepYear(-1)}
+        >
+          <VlIcon name="chevron-left" size={12} />
+        </button>
+        {pickerMode === 'days' && (
+          <button
+            type="button"
+            className="vl-cal-nav shape-circle"
             aria-label={messages.calendar.prevMonth}
+            title={messages.calendar.prevMonth}
             onClick={() => stepMonth(-1)}
+          >
+            <VlIcon name="arrow-left" size={11} />
+          </button>
+        )}
+
+        <button
+          type="button"
+          className="vl-cal-title shape-pill"
+          onClick={() => setPickerMode((m) => (m === 'days' ? 'months' : 'days'))}
+        >
+          <span>{monthTitle}</span>
+          <VlIcon
+            name="chevron-down"
+            size={11}
+            className={`vl-cal-title-caret${pickerMode === 'months' ? ' flipped' : ''}`}
           />
-        </div>
-        <span className="vl-calendar-title">{monthTitle}</span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <VlIconButton
-            icon="chevron-right"
-            size="sm"
+        </button>
+
+        {pickerMode === 'days' && (
+          <button
+            type="button"
+            className="vl-cal-nav shape-circle"
             aria-label={messages.calendar.nextMonth}
+            title={messages.calendar.nextMonth}
             onClick={() => stepMonth(1)}
-          />
-        </div>
+          >
+            <VlIcon name="arrow-right" size={11} />
+          </button>
+        )}
+        <button
+          type="button"
+          className="vl-cal-nav shape-circle"
+          aria-label={messages.calendar.nextYear}
+          title={messages.calendar.nextYear}
+          onClick={() => stepYear(1)}
+        >
+          <VlIcon name="chevron-right" size={12} />
+        </button>
       </div>
 
-      <div className="vl-calendar-grid">
-        {weekdays.map((w) => (
-          <span key={w} className="vl-calendar-weekday">
-            {w}
-          </span>
-        ))}
-        {cells.map((c) => {
-          const isSelected = c.iso === value
-          const isToday = c.iso === todayIso
-          return (
-            <button
-              key={c.iso}
-              type="button"
-              disabled={c.disabled}
-              aria-pressed={isSelected}
-              className={`vl-calendar-day${c.muted ? ' is-muted' : ''}${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}`}
-              onClick={() => !c.disabled && onChange?.(c.iso)}
-            >
-              {c.label}
-            </button>
-          )
-        })}
+      <div className="vl-cal-stage">
+        {pickerMode === 'months' ? (
+          <div className="vl-cal-months">
+            {monthNames.map((label, idx) => (
+              <button
+                key={label}
+                type="button"
+                className={`vl-cal-month-btn shape-pill${idx + 1 === month ? ' active' : ''}`}
+                onClick={() => {
+                  setMonth(idx + 1)
+                  setPickerMode('days')
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="vl-cal-days-stage">
+            <div className="vl-cal-weekdays">
+              {weekdays.map((w) => (
+                <span key={w} className="vl-cal-wd">
+                  {w}
+                </span>
+              ))}
+            </div>
+            <div className="vl-cal-grid">
+              {cells.map((c) => {
+                const isSelected = c.iso === value
+                const isToday = c.iso === todayIso
+                const shapeCls = isSelected
+                  ? 'shape-circle is-selected'
+                  : isToday
+                    ? 'shape-circle is-today'
+                    : 'shape-rect'
+                return (
+                  <button
+                    key={c.iso}
+                    type="button"
+                    disabled={c.disabled}
+                    aria-label={c.iso}
+                    aria-pressed={isSelected}
+                    className={`vl-cal-cell ${shapeCls}${!c.inMonth ? ' is-muted' : ''}${c.disabled ? ' is-disabled' : ''}`}
+                    onClick={() => selectDay(c)}
+                  >
+                    {c.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {showToday && (
-        <div className="vl-calendar-foot">
-          <VlButton size="xs" variant="ghost" onClick={jumpToday}>
+        <div className="vl-cal-foot">
+          <span className="vl-cal-sel-readout">{value || messages.calendar.unselected}</span>
+          <VlButton
+            size="xs"
+            variant="secondary"
+            shape="morph"
+            className="vl-cal-today-btn"
+            onClick={jumpToday}
+          >
             {messages.common.today}
           </VlButton>
         </div>
@@ -181,6 +316,8 @@ export function VlCalendar({
 export interface VlDatePickerProps {
   value?: string
   onChange?: (isoDate: string) => void
+  label?: string
+  hint?: string
   placeholder?: string
   minDate?: string
   maxDate?: string
@@ -193,6 +330,8 @@ export interface VlDatePickerProps {
 export function VlDatePicker({
   value = '',
   onChange,
+  label,
+  hint,
   placeholder,
   minDate,
   maxDate,
@@ -231,6 +370,7 @@ export function VlDatePicker({
 
   return (
     <div ref={hostRef} className={`vl-picker-host ${className}`.trim()}>
+      {label && <div className="vl-field-label">{label}</div>}
       <button
         type="button"
         disabled={disabled}
@@ -260,6 +400,7 @@ export function VlDatePicker({
           <VlIcon name={open ? 'chevron-up' : 'chevron-down'} size={14} />
         </span>
       </button>
+      {hint && <div className="vl-field-hint">{hint}</div>}
 
       {open &&
         (isPhone ? (
@@ -301,6 +442,7 @@ export interface VlTimePickerProps {
   onChange?: (hhmm: string) => void
   onConfirm?: (hhmm: string) => void
   label?: string
+  hint?: string
   placeholder?: string
   format?: '24h' | '12h'
   tone?: 'primary' | 'secondary'
@@ -327,6 +469,7 @@ export function VlTimePicker({
   onChange,
   onConfirm,
   label,
+  hint,
   placeholder,
   format = '24h',
   tone = 'primary',
@@ -736,6 +879,7 @@ export function VlTimePicker({
         </span>
         <VlIcon name={open ? 'chevron-up' : 'chevron-down'} size={14} />
       </button>
+      {hint && <div className="vl-field-hint">{hint}</div>}
 
       {open &&
         (isDialogMode ? (
@@ -755,6 +899,8 @@ export function VlTimePicker({
 export interface VlDateTimePickerProps {
   value?: string
   onChange?: (dateTime: string) => void
+  label?: string
+  hint?: string
   placeholder?: string
   format?: '24h' | '12h'
   tone?: 'primary' | 'secondary'
@@ -765,6 +911,8 @@ export interface VlDateTimePickerProps {
 export function VlDateTimePicker({
   value = '',
   onChange,
+  label,
+  hint,
   placeholder,
   format = '24h',
   tone = 'primary',
@@ -893,6 +1041,7 @@ export function VlDateTimePicker({
 
   return (
     <div ref={hostRef} className={`vl-picker-host ${className}`.trim()}>
+      {label && <div className="vl-field-label">{label}</div>}
       <button
         type="button"
         disabled={disabled}
@@ -908,6 +1057,7 @@ export function VlDateTimePicker({
         </span>
         <VlIcon name={open ? 'chevron-up' : 'chevron-down'} size={14} />
       </button>
+      {hint && <div className="vl-field-hint">{hint}</div>}
 
       {open &&
         (isPhone ? (

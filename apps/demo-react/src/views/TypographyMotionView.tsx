@@ -1,140 +1,194 @@
-import { useState } from 'react'
+import './TypographyMotionView.css'
+import { useMemo, useRef, useState } from 'react'
 import {
   VlBadge,
   VlButton,
   VlCard,
-  VlIconButton,
   VlSegmentedControl,
+  useWidthTransition,
   type SegmentOption,
 } from '@mizauka/valance-ui-react'
 import { useDemoI18n } from '../i18n'
 
-type MeasureWidth = 'narrow' | 'standard' | 'wide'
+const WIDTH_MAP = { narrow: 420, standard: 620, wide: 820 } as const
 
-export function TypographyMotionView() {
+export default function TypographyMotionView() {
   const { t } = useDemoI18n()
-  const [racing, setRacing] = useState(false)
-  const [circleActive, setCircleActive] = useState(false)
-  const [pillActive, setPillActive] = useState(false)
-  const [measure, setMeasure] = useState<MeasureWidth>('standard')
 
-  const measureOpts: SegmentOption<MeasureWidth>[] = [
-    { value: 'narrow', label: t.motion.measureOptions.narrow },
-    { value: 'standard', label: t.motion.measureOptions.standard },
-    { value: 'wide', label: t.motion.measureOptions.wide },
-  ]
+  const [raceActive, setRaceActive] = useState(false)
+  const [morphCircleActive, setMorphCircleActive] = useState(false)
+  const [morphPillActive, setMorphPillActive] = useState(false)
+  const [widthPreset, setWidthPreset] = useState<'narrow' | 'standard' | 'wide'>('standard')
 
-  const measurePx: Record<MeasureWidth, string> = {
-    narrow: '420px',
-    standard: '620px',
-    wide: '100%',
+  const widthOptions = useMemo<SegmentOption<'narrow' | 'standard' | 'wide'>[]>(
+    () => [
+      { value: 'narrow', label: t.motion.measureOptions.narrow },
+      { value: 'standard', label: t.motion.measureOptions.standard },
+      { value: 'wide', label: t.motion.measureOptions.wide },
+    ],
+    [t],
+  )
+
+  const columnHostRef = useRef<HTMLDivElement | null>(null)
+  const { isWidthMorphing, runWidthTransition } = useWidthTransition()
+
+  const switchColumnWidth = (next: 'narrow' | 'standard' | 'wide') => {
+    if (next === widthPreset) return
+    runWidthTransition(
+      () => {
+        setWidthPreset(next)
+      },
+      {
+        getScroller: () => columnHostRef.current,
+        getWidthPx: () => WIDTH_MAP[widthPreset],
+        getNextWidthPx: () => WIDTH_MAP[next],
+        paragraphSelector: '.width-sample p',
+      },
+    )
   }
 
-  const curves = [
-    { id: 'decel', badge: t.motion.decelBadge, css: 'cubic-bezier(0.05, 0.7, 0.1, 1.0)', color: 'var(--accent-primary)' },
-    { id: 'snappy', badge: t.motion.snappyBadge, css: 'cubic-bezier(0.2, 0.0, 0.0, 1.0)', color: 'var(--accent-secondary)' },
-    { id: 'emph', badge: t.motion.emphasizedBadge, css: 'cubic-bezier(0.3, 0.0, 0.0, 1.0)', color: 'var(--accent-info)' },
-  ]
-
   return (
-    <div className="demo-view">
-      <VlCard>
-        <div className="demo-section-title">
-          <span>{t.motion.raceCardTitle}</span>
-          <VlButton size="sm" variant="primary" onClick={() => setRacing((r) => !r)}>
-            {racing ? t.motion.raceReset : t.motion.raceStart}
+    <div className="v-motion">
+      {/* Easing Curve Racer */}
+      <VlCard
+        title={t.motion.raceCardTitle}
+        subtitle={t.motion.raceCardSubtitle}
+        accentSide="left"
+        accentTone="primary"
+        extra={
+          <VlButton variant="primary" icon="play" onClick={() => setRaceActive((v) => !v)}>
+            {raceActive ? t.motion.raceReset : t.motion.raceStart}
           </VlButton>
-        </div>
-        <p className="demo-muted" style={{ marginTop: 0 }}>{t.motion.raceCardSubtitle}</p>
-
-        <div className="demo-col" style={{ gap: 12 }}>
-          {curves.map((c) => (
-            <div key={c.id} className="demo-col" style={{ gap: 4 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <VlBadge tone="neutral">{c.badge}</VlBadge>
-                <code className="demo-mono" style={{ color: 'var(--text-muted)' }}>{c.css}</code>
-              </div>
-              <div style={{ position: 'relative', height: 24, background: 'var(--bg-chip)', padding: 3 }}>
-                <div
-                  style={{
-                    width: 44,
-                    height: 18,
-                    borderRadius: 9,
-                    background: c.color,
-                    transform: racing ? 'translateX(calc(100% * 5))' : 'translateX(0)',
-                    transition: `transform 620ms ${c.css}`,
-                  }}
-                />
-              </div>
+        }
+      >
+        <div className="racer-list">
+          <div className="racer-row">
+            <div className="racer-meta">
+              <strong>--ease-decel</strong>
+              <code>cubic-bezier(0.04, 0.94, 0.12, 1)</code>
+              <VlBadge tone="primary" size="xs">
+                {t.motion.decelBadge}
+              </VlBadge>
             </div>
-          ))}
+            <div className="racer-track shape-rect">
+              <span className={`racer-puck shape-pill nonlinear${raceActive ? ' go' : ''}`} />
+            </div>
+          </div>
+
+          <div className="racer-row">
+            <div className="racer-meta">
+              <strong>--ease-snappy</strong>
+              <code>cubic-bezier(0.08, 0.96, 0.14, 1)</code>
+              <VlBadge tone="secondary" size="xs">
+                {t.motion.snappyBadge}
+              </VlBadge>
+            </div>
+            <div className="racer-track shape-rect">
+              <span className={`racer-puck shape-pill expressive${raceActive ? ' go' : ''}`} />
+            </div>
+          </div>
+
+          <div className="racer-row">
+            <div className="racer-meta">
+              <strong>--ease-accel-decel</strong>
+              <code>cubic-bezier(0.3, 0.08, 0.08, 1)</code>
+              <VlBadge tone="neutral" size="xs">
+                {t.motion.emphasizedBadge}
+              </VlBadge>
+            </div>
+            <div className="racer-track shape-rect">
+              <span className={`racer-puck shape-pill standard${raceActive ? ' go' : ''}`} />
+            </div>
+          </div>
         </div>
       </VlCard>
 
-      <VlCard>
-        <div className="demo-section-title">{t.motion.morphCardTitle}</div>
-        <div className="demo-grid-2">
-          <div className="vl-card" style={{ background: 'var(--bg-elevated)' }}>
-            <div className="demo-row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+      {/* Geometric Morph Playground */}
+      <VlCard title={t.motion.morphCardTitle} accentSide="left" accentTone="secondary">
+        <div className="morph-grid">
+          <div className="morph-demo-box shape-rect">
+            <button
+              type="button"
+              className={`demo-sq-circle${morphCircleActive ? ' active' : ''}`}
+              onClick={() => setMorphCircleActive((v) => !v)}
+            >
+              {morphCircleActive ? '26px' : '0px'}
+            </button>
+            <div>
               <strong>{t.motion.squareCircleTitle}</strong>
-              <VlIconButton
-                icon="sparkles"
-                variant="neutral"
-                shape="morph"
-                active={circleActive}
-                onClick={() => setCircleActive((v) => !v)}
-              />
+              <p className="morph-desc">{t.motion.squareCircleDesc}</p>
             </div>
-            <p className="demo-muted" style={{ margin: 0 }}>{t.motion.squareCircleDesc}</p>
           </div>
 
-          <div className="vl-card" style={{ background: 'var(--bg-elevated)' }}>
-            <div className="demo-row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+          <div className="morph-demo-box shape-rect">
+            <button
+              type="button"
+              className={`demo-sq-pill${morphPillActive ? ' active' : ''}`}
+              onClick={() => setMorphPillActive((v) => !v)}
+            >
+              {morphPillActive ? '19px' : '0px'}
+            </button>
+            <div>
               <strong>{t.motion.squarePillTitle}</strong>
-              <VlButton
-                variant="primary"
-                shape="morph"
-                active={pillActive}
-                onClick={() => setPillActive((v) => !v)}
-              >
-                {pillActive ? 'Capsule' : '0px Rect'}
-              </VlButton>
+              <p className="morph-desc">{t.motion.squarePillDesc}</p>
             </div>
-            <p className="demo-muted" style={{ margin: 0 }}>{t.motion.squarePillDesc}</p>
           </div>
         </div>
       </VlCard>
 
-      <VlCard>
-        <div className="demo-section-title">
-          <span>{t.motion.measureCardTitle}</span>
-          <VlSegmentedControl value={measure} options={measureOpts} size="sm" onChange={setMeasure} />
-        </div>
-        <p className="demo-muted" style={{ marginTop: 0 }}>{t.motion.measureCardSubtitle}</p>
+      {/* Reader Column Width Snapshot Morph */}
+      <VlCard
+        title={t.motion.measureCardTitle}
+        subtitle={t.motion.measureCardSubtitle}
+        accentSide="top"
+        accentTone="primary"
+        extra={
+          <VlSegmentedControl
+            value={widthPreset}
+            onChange={switchColumnWidth}
+            options={widthOptions}
+            size="sm"
+            surface="activity"
+          />
+        }
+      >
         <div
-          style={{
-            maxWidth: measurePx[measure],
-            padding: 16,
-            background: 'var(--bg-editor)',
-            border: '1px solid var(--divider-hairline)',
-            transition: 'max-width 280ms var(--ease-decel)',
-          }}
+          ref={columnHostRef}
+          className={`width-host${isWidthMorphing ? ' vt-width-target' : ''}`}
         >
-          <p style={{ marginTop: 0, lineHeight: 1.75 }}>{t.motion.measureBody1}</p>
-          <p style={{ marginBottom: 0, lineHeight: 1.75, color: 'var(--text-secondary)' }}>
-            {t.motion.measureBody2}
-          </p>
+          <div
+            className="width-sample shape-rect"
+            style={{ maxWidth: `${WIDTH_MAP[widthPreset]}px` }}
+          >
+            <p>{t.motion.measureBody1}</p>
+            <p>{t.motion.measureBody2}</p>
+          </div>
         </div>
       </VlCard>
 
-      <VlCard>
-        <div className="demo-section-title">{t.motion.typoCardTitle}</div>
-        <div className="demo-col">
-          <div style={{ fontSize: 11 }}>{t.motion.typoScale.xs} · 11px</div>
-          <div style={{ fontSize: 12 }}>{t.motion.typoScale.sm} · 12px</div>
-          <div style={{ fontSize: 13 }}>{t.motion.typoScale.md} · 13px</div>
-          <div style={{ fontSize: 14.5 }}>{t.motion.typoScale.base} · 14.5px</div>
-          <div style={{ fontSize: 18, fontWeight: 700 }}>{t.motion.typoScale.lg} · 18px</div>
+      {/* Typography Scale */}
+      <VlCard title={t.motion.typoCardTitle} surface="surface">
+        <div className="typo-scale">
+          <div className="typo-row">
+            <code>--ui-font-xs</code>
+            <span style={{ fontSize: 'var(--ui-font-xs)' }}>{t.motion.typoScale.xs}</span>
+          </div>
+          <div className="typo-row">
+            <code>--ui-font-sm</code>
+            <span style={{ fontSize: 'var(--ui-font-sm)' }}>{t.motion.typoScale.sm}</span>
+          </div>
+          <div className="typo-row">
+            <code>--ui-font-md</code>
+            <span style={{ fontSize: 'var(--ui-font-md)' }}>{t.motion.typoScale.md}</span>
+          </div>
+          <div className="typo-row">
+            <code>--ui-font-base</code>
+            <span style={{ fontSize: 'var(--ui-font-base)' }}>{t.motion.typoScale.base}</span>
+          </div>
+          <div className="typo-row">
+            <code>--ui-font-lg</code>
+            <span style={{ fontSize: 'var(--ui-font-lg)' }}>{t.motion.typoScale.lg}</span>
+          </div>
         </div>
       </VlCard>
     </div>

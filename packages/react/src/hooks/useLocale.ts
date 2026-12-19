@@ -222,6 +222,14 @@ export function useLocale() {
     localeOptions,
     setLocale,
     setLocalePreference: setLocale,
+    getLocalizedPaletteName: (paletteId: string, fallbackName = '') =>
+      getLocalizedPaletteName(paletteId, fallbackName, snap.locale),
+    getLocalizedPaletteSubtitle: (paletteId: string, fallbackSubtitle = '') =>
+      getLocalizedPaletteSubtitle(paletteId, fallbackSubtitle, snap.locale),
+    getLocalizedShapeName: (shapeId: string, fallbackLabel = '') =>
+      messages.shapes[shapeId] ?? (fallbackLabel || shapeId),
+    getLocalizedIconGroupName: (groupId: string) =>
+      getLocalizedIconGroupLabel(groupId, snap.locale),
     cycleLocale: (includeSystem = false): ValanceLocale => {
       const order: LocalePreference[] = includeSystem
         ? ['system', 'zh-CN', 'zh-TW', 'en', 'ja']

@@ -12,20 +12,28 @@ import {
   VlBadge,
   VlBottomDock,
   VlButton,
+  VlCalendar,
   VlCalloutBanner,
   VlCheckbox,
   VlCommandPalette,
+  VlDatePicker,
+  VlDateTimePicker,
   VlDialog,
   VlDockSheet,
   VlIcon,
   VlInput,
   VlLineChart,
+  VlNavRail,
   VlPalettePicker,
+  VlProgress,
+  VlPushDrawer,
   VlQuadrantCanvas,
   VlRadioGroup,
   VlSegmentedControl,
   VlSelect,
   VlShape,
+  VlSheet,
+  VlSideNav,
   VlSlider,
   VlSpring,
   VlStepper,
@@ -33,6 +41,7 @@ import {
   VlTable,
   VlTag,
   VlTagInput,
+  VlTimePicker,
   VlToast,
   VlWorkbenchShell,
   clearBackHandlers,
@@ -43,6 +52,7 @@ import {
   registerBackHandler,
   useLocale,
   useThemeMode,
+  useViewportTier,
   useToast,
 } from '../index'
 
@@ -316,5 +326,172 @@ describe('@mizauka/valance-ui-react core & parity', () => {
     )
     expect(html).toContain('SSR Ready')
     expect(html).toContain('role="switch"')
+  })
+
+  it('supports morph-grid VlSegmentedControl, searchable VlSelect, and Flutter-parity VlSwitch', () => {
+    function ParityFormsHarness() {
+      const [mode, setMode] = useState<'sys' | 'dark'>('sys')
+      const [model, setModel] = useState('m1')
+      const [enabled, setEnabled] = useState(false)
+      return (
+        <div>
+          <VlSegmentedControl
+            variant="morph-grid"
+            columns={2}
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: 'sys', label: 'System' },
+              { value: 'dark', label: 'Dark' },
+            ]}
+          />
+          <VlSelect
+            value={model}
+            searchable
+            onChange={setModel}
+            options={[
+              { value: 'm1', label: 'One-Compartment', description: 'Basic PK' },
+              { value: 'm2', label: 'OU Kalman', description: 'Adaptive' },
+            ]}
+          />
+          <VlSwitch
+            checked={enabled}
+            onChange={setEnabled}
+            size="md"
+            tone="secondary"
+            label="Telemetry"
+            description="Sub-pixel SVG switch"
+          />
+          <output data-testid="parity-state">{`${mode}|${model}|${enabled}`}</output>
+        </div>
+      )
+    }
+
+    render(<ParityFormsHarness />)
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
+    fireEvent.click(screen.getByRole('button', { name: 'One-Compartment' }))
+    fireEvent.change(screen.getByPlaceholderText('Filter...'), { target: { value: 'kalman' } })
+    fireEvent.click(screen.getByRole('option', { name: /OU Kalman/ }))
+    fireEvent.click(screen.getByRole('switch'))
+
+    expect(screen.getByTestId('parity-state').textContent).toBe('dark|m2|true')
+    expect(screen.getByText('Sub-pixel SVG switch')).toBeTruthy()
+  })
+
+  it('renders radial VlTimePicker, VlCalendar, VlDatePicker, and VlDateTimePicker', () => {
+    function PickerHarness() {
+      const [d, setD] = useState('2026-12-20')
+      const [tm, setTm] = useState('09:30')
+      const [dt, setDt] = useState('2026-12-20T09:30')
+      return (
+        <div>
+          <VlCalendar value={d} onChange={setD} />
+          <VlDatePicker value={d} onChange={setD} clearable />
+          <VlTimePicker inline value={tm} onChange={setTm} />
+          <VlDateTimePicker value={dt} onChange={setDt} />
+        </div>
+      )
+    }
+
+    render(<PickerHarness />)
+    expect(screen.getByText('2026-12-20')).toBeTruthy()
+    expect(screen.getByText('09')).toBeTruthy()
+    expect(screen.getAllByText('30').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText('2026-12-20 09:30')).toBeTruthy()
+  })
+
+  it('supports keyboard nav in VlCommandPalette, collapsible VlSideNav, VlNavRail, VlSheet & VlPushDrawer', () => {
+    let picked = ''
+    let navPicked = ''
+    let sheetClosed = false
+
+    render(
+      <div>
+        <VlSideNav
+          activeId="a1"
+          onSelect={(id) => {
+            navPicked = id
+          }}
+          groups={[
+            {
+              id: 'g1',
+              label: 'Group One',
+              items: [
+                { id: 'a1', label: 'Alpha Item', openDot: true },
+                { id: 'a2', label: 'Beta Item', badge: '2' },
+              ],
+            },
+          ]}
+        />
+        <VlNavRail
+          activeId="r1"
+          showLabels
+          items={[
+            { id: 'r1', label: 'Curves', icon: 'activity' },
+            { id: 'r2', label: 'Records', icon: 'clock' },
+          ]}
+        />
+        <VlPushDrawer open fullScreen drawer={<div>Drawer Inner</div>}>
+          <div>Main Surface</div>
+        </VlPushDrawer>
+        <VlSheet open placement="right" title="Inspector Sheet" onClose={() => (sheetClosed = true)}>
+          <div>Sheet Content</div>
+        </VlSheet>
+        <VlCommandPalette
+          open
+          items={[
+            { id: 'c1', label: 'First Action', category: 'Actions' },
+            { id: 'c2', label: 'Second Action', category: 'Actions' },
+          ]}
+          onSelect={(item) => {
+            picked = item.id
+          }}
+        />
+      </div>,
+    )
+
+    fireEvent.click(screen.getByText('Beta Item'))
+    expect(navPicked).toBe('a2')
+
+    const searchInput = screen.getByPlaceholderText('Search commands...')
+    fireEvent.keyDown(searchInput, { key: 'ArrowDown' })
+    fireEvent.keyDown(searchInput, { key: 'Enter' })
+    expect(picked).toBe('c2')
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(sheetClosed).toBe(true)
+  })
+
+  it('supports circular VlProgress, band VlLineChart with scrubber, and useViewportTier isDual', () => {
+    function TierProbe() {
+      const tier = useViewportTier({ phoneMaxWidth: 720, dualMaxWidth: 1080 })
+      return <span data-testid="tier">{`${tier.viewportTier}|${tier.isDual}`}</span>
+    }
+
+    render(
+      <div>
+        <TierProbe />
+        <VlProgress variant="circular" value={72} showLabel size={48} />
+        <VlLineChart
+          showScrubber
+          series={[
+            {
+              id: 'e2',
+              label: 'E2',
+              fill: true,
+              points: [
+                { x: 0, y: 20, yLow: 15, yHigh: 25 },
+                { x: 12, y: 80, yLow: 70, yHigh: 90 },
+              ],
+            },
+          ]}
+          referenceLines={[{ y: 85, label: 'Target' }]}
+        />
+      </div>,
+    )
+
+    expect(screen.getByText('72%')).toBeTruthy()
+    expect(screen.getByText('Target')).toBeTruthy()
+    expect(screen.getByTestId('tier').textContent).toMatch(/^(desktop|tablet|phone)\|(true|false)$/)
   })
 })

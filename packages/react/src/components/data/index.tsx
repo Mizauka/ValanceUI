@@ -1,24 +1,96 @@
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { VlIcon } from '../icons/VlIcon'
 import type { IconName } from '../icons/iconRegistry'
 import { VlShape } from '../primitives'
+import { VlChartOverviewScrubber, VlChartTooltipDot } from '../charts'
 
-// ─── VlProgress, VlAlert, VlCalloutBanner, VlEmptyState, VlSkeleton ──
+// ─── VlProgress (Linear + Circular Ring + Indeterminate) ─────────────
 export function VlProgress({
-  value,
+  value = 0,
   max = 100,
+  variant = 'linear',
+  tone = 'primary',
+  indeterminate = false,
+  showLabel = false,
+  size = 44,
+  strokeWidth = 4,
   color,
   className = '',
 }: {
-  value: number
+  value?: number
   max?: number
+  variant?: 'linear' | 'circular'
+  tone?: 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'info'
+  indeterminate?: boolean
+  showLabel?: boolean
+  size?: number
+  strokeWidth?: number
   color?: string
   className?: string
 }) {
   const pct = Math.max(0, Math.min(100, (value / Math.max(1e-9, max)) * 100))
+  const resolvedColor = color ?? `var(--accent-${tone})`
+
+  if (variant === 'circular') {
+    const r = (size - strokeWidth) / 2
+    const circ = 2 * Math.PI * r
+    const dashOffset = circ * (1 - pct / 100)
+    return (
+      <span
+        role="progressbar"
+        aria-valuenow={indeterminate ? undefined : value}
+        aria-valuemin={0}
+        aria-valuemax={max}
+        className={`vl-progress-ring${indeterminate ? ' is-indeterminate' : ''} ${className}`.trim()}
+        style={{ width: size, height: size }}
+      >
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke="var(--bg-chip)"
+            strokeWidth={strokeWidth}
+          />
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke={resolvedColor}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            strokeDasharray={circ}
+            strokeDashoffset={indeterminate ? circ * 0.72 : dashOffset}
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+            style={{ transition: 'stroke-dashoffset 260ms var(--ease-decel)' }}
+          />
+        </svg>
+        {showLabel && !indeterminate && (
+          <span className="vl-progress-ring-label">{Math.round(pct)}%</span>
+        )}
+      </span>
+    )
+  }
+
   return (
-    <div role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={max} className={`vl-progress-track ${className}`.trim()}>
-      <div className="vl-progress-fill" style={{ width: `${pct}%`, background: color }} />
+    <div className={`vl-progress-wrap ${className}`.trim()}>
+      <div
+        role="progressbar"
+        aria-valuenow={indeterminate ? undefined : value}
+        aria-valuemin={0}
+        aria-valuemax={max}
+        className="vl-progress-track"
+      >
+        <div
+          className={`vl-progress-fill${indeterminate ? ' is-indeterminate' : ''}`}
+          style={{ width: indeterminate ? '38%' : `${pct}%`, background: resolvedColor }}
+        />
+      </div>
+      {showLabel && !indeterminate && (
+        <span className="vl-progress-label">{Math.round(pct)}%</span>
+      )}
     </div>
   )
 }
@@ -37,7 +109,13 @@ export function VlAlert({
   className?: string
 }) {
   const defaultIcon: IconName =
-    tone === 'success' ? 'check-circle' : tone === 'warning' ? 'warning' : tone === 'danger' ? 'alert-circle' : 'info'
+    tone === 'success'
+      ? 'check-circle'
+      : tone === 'warning'
+        ? 'warning'
+        : tone === 'danger'
+          ? 'alert-circle'
+          : 'info'
   return (
     <div role="alert" className={`vl-alert t-${tone} ${className}`.trim()}>
       <VlIcon name={icon ?? defaultIcon} size={16} style={{ marginTop: 2 }} />
@@ -90,7 +168,13 @@ export function VlCalloutBanner({
     >
       <div
         onClick={() => collapsible && setExpanded((v) => !v)}
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, cursor: collapsible ? 'pointer' : 'default' }}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+          cursor: collapsible ? 'pointer' : 'default',
+        }}
       >
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 13.5 }}>
           <VlIcon name={icon} size={16} style={{ color: accentMap[tone] }} />
@@ -140,7 +224,9 @@ export function VlEmptyState({
         <VlIcon name={icon} size={20} style={{ position: 'absolute', color: 'var(--accent-primary-text)' }} />
       </div>
       <div style={{ fontSize: 15, fontWeight: 700 }}>{title}</div>
-      {description && <div style={{ fontSize: 13, color: 'var(--text-secondary)', maxWidth: 320 }}>{description}</div>}
+      {description && (
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)', maxWidth: 320 }}>{description}</div>
+      )}
       {action}
     </div>
   )
@@ -166,10 +252,12 @@ export function VlSkeleton({
   )
 }
 
-// ─── VlTable ─────────────────────────────────────────────────────────
+// ─── VlTable (Sortable Columns + Interactive Row Click) ──────────────
 export interface TableColumn<T extends Record<string, unknown> = Record<string, unknown>> {
   key: keyof T & string
   label: string
+  sortable?: boolean
+  align?: 'left' | 'right' | 'center'
   render?: (value: T[keyof T], row: T) => ReactNode
 }
 
@@ -177,33 +265,85 @@ export function VlTable<T extends Record<string, unknown>>({
   columns,
   rows,
   rowKey,
+  onRowClick,
+  emptyText = 'No data',
   className = '',
 }: {
   columns: TableColumn<T>[]
   rows: T[]
   rowKey?: (row: T, index: number) => string | number
+  onRowClick?: (row: T) => void
+  emptyText?: string
   className?: string
 }) {
+  const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(null)
+
+  const sortedRows = useMemo(() => {
+    if (!sort) return rows
+    const next = [...rows]
+    next.sort((a, b) => {
+      const av = a[sort.key]
+      const bv = b[sort.key]
+      const cmp =
+        typeof av === 'number' && typeof bv === 'number'
+          ? av - bv
+          : String(av ?? '').localeCompare(String(bv ?? ''))
+      return sort.dir === 'asc' ? cmp : -cmp
+    })
+    return next
+  }, [rows, sort])
+
+  const toggleSort = (key: string) => {
+    setSort((prev) => {
+      if (!prev || prev.key !== key) return { key, dir: 'asc' }
+      if (prev.dir === 'asc') return { key, dir: 'desc' }
+      return null
+    })
+  }
+
   return (
     <div style={{ width: '100%', overflowX: 'auto' }}>
       <table className={`vl-table ${className}`.trim()}>
         <thead>
           <tr>
             {columns.map((col) => (
-              <th key={col.key}>{col.label}</th>
+              <th
+                key={col.key}
+                style={{ textAlign: col.align ?? 'left', cursor: col.sortable ? 'pointer' : undefined }}
+                onClick={() => col.sortable && toggleSort(col.key)}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <span>{col.label}</span>
+                  {col.sortable && sort?.key === col.key && (
+                    <VlIcon name={sort.dir === 'asc' ? 'chevron-up' : 'chevron-down'} size={12} />
+                  )}
+                </span>
+              </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, idx) => (
-            <tr key={rowKey ? rowKey(row, idx) : idx}>
-              {columns.map((col) => (
-                <td key={col.key}>
-                  {col.render ? col.render(row[col.key], row) : String(row[col.key] ?? '')}
-                </td>
-              ))}
+          {sortedRows.length === 0 ? (
+            <tr>
+              <td colSpan={columns.length} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 20 }}>
+                {emptyText}
+              </td>
             </tr>
-          ))}
+          ) : (
+            sortedRows.map((row, idx) => (
+              <tr
+                key={rowKey ? rowKey(row, idx) : idx}
+                className={onRowClick ? 'is-clickable' : undefined}
+                onClick={() => onRowClick?.(row)}
+              >
+                {columns.map((col) => (
+                  <td key={col.key} style={{ textAlign: col.align ?? 'left' }}>
+                    {col.render ? col.render(row[col.key], row) : String(row[col.key] ?? '')}
+                  </td>
+                ))}
+              </tr>
+            ))
+          )}
         </tbody>
       </table>
     </div>
@@ -225,7 +365,9 @@ export function VlStatTile({
   return (
     <div className={`vl-card ${className}`.trim()}>
       <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{label}</div>
-      <div style={{ fontSize: 22, fontWeight: 800, marginTop: 4, fontVariantNumeric: 'tabular-nums' }}>{value}</div>
+      <div style={{ fontSize: 22, fontWeight: 800, marginTop: 4, fontVariantNumeric: 'tabular-nums' }}>
+        {value}
+      </div>
       {hint && <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 4 }}>{hint}</div>}
     </div>
   )
@@ -305,7 +447,15 @@ export function VlColorSwatch({
       className={className}
       style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: onClick ? 'pointer' : 'default' }}
     >
-      <span style={{ width: size, height: size, borderRadius: '50%', background: color, border: '1px solid var(--divider-strong)' }} />
+      <span
+        style={{
+          width: size,
+          height: size,
+          borderRadius: '50%',
+          background: color,
+          border: '1px solid var(--divider-strong)',
+        }}
+      />
       {label && <span style={{ fontSize: 12.5, fontFamily: 'var(--font-mono)' }}>{label}</span>}
     </span>
   )
@@ -392,10 +542,12 @@ export function VlTimeline({ groups, className = '' }: { groups: TimelineGroup[]
   )
 }
 
-// ─── VlLineChart ─────────────────────────────────────────────────────
+// ─── VlLineChart (Interactive Crosshair, Confidence Bands, Scrubber) ─
 export interface ChartPoint {
   x: number
   y: number
+  yLow?: number
+  yHigh?: number
 }
 
 export interface ChartMarkerPoint {
@@ -409,6 +561,9 @@ export interface ChartSeriesInput {
   id: string
   label: string
   color?: string
+  unit?: string
+  fill?: boolean
+  dashed?: boolean
   points: ChartPoint[]
 }
 
@@ -422,8 +577,13 @@ export function VlLineChart({
   series,
   markers = [],
   referenceLines = [],
-  width = 520,
+  width = 560,
   height = 220,
+  yUnit = '',
+  xFormatter,
+  yFormatter,
+  showScrubber = false,
+  showLegend = true,
   className = '',
 }: {
   series: ChartSeriesInput[]
@@ -431,69 +591,268 @@ export function VlLineChart({
   referenceLines?: ChartReferenceLine[]
   width?: number
   height?: number
+  yUnit?: string
+  xFormatter?: (x: number) => string
+  yFormatter?: (y: number) => string
+  showScrubber?: boolean
+  showLegend?: boolean
   className?: string
 }) {
-  const pad = { l: 36, r: 14, t: 14, b: 22 }
+  const [range, setRange] = useState<[number, number]>([0, 1])
+  const [hoverX, setHoverX] = useState<number | null>(null)
+
+  const pad = { l: 42, r: 16, t: 16, b: 26 }
   const allPts = series.flatMap((s) => s.points)
-  const minX = allPts.length ? Math.min(...allPts.map((p) => p.x)) : 0
-  const maxX = allPts.length ? Math.max(...allPts.map((p) => p.x)) : 1
-  const maxY = Math.max(1, ...allPts.map((p) => p.y), ...referenceLines.map((r) => r.y))
+  const fullMinX = allPts.length ? Math.min(...allPts.map((p) => p.x)) : 0
+  const fullMaxX = allPts.length ? Math.max(...allPts.map((p) => p.x)) : 1
+  const spanX = Math.max(1e-9, fullMaxX - fullMinX)
+  const viewMinX = fullMinX + spanX * range[0]
+  const viewMaxX = fullMinX + spanX * range[1]
+
+  const maxY = Math.max(
+    1,
+    ...allPts.map((p) => Math.max(p.y, p.yHigh ?? p.y)),
+    ...referenceLines.map((r) => r.y),
+  )
   const plotW = width - pad.l - pad.r
   const plotH = height - pad.t - pad.b
 
-  const sx = (x: number) => pad.l + ((x - minX) / Math.max(1e-9, maxX - minX)) * plotW
+  const sx = (x: number) => pad.l + ((x - viewMinX) / Math.max(1e-9, viewMaxX - viewMinX)) * plotW
   const sy = (y: number) => pad.t + plotH * (1 - Math.max(0, y) / maxY)
 
+  const interpolateY = (pts: ChartPoint[], targetX: number): number | null => {
+    if (pts.length === 0) return null
+    if (targetX <= pts[0]!.x) return pts[0]!.y
+    if (targetX >= pts[pts.length - 1]!.x) return pts[pts.length - 1]!.y
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i]!
+      const b = pts[i + 1]!
+      if (targetX >= a.x && targetX <= b.x) {
+        const t = (targetX - a.x) / Math.max(1e-9, b.x - a.x)
+        return a.y + (b.y - a.y) * t
+      }
+    }
+    return null
+  }
+
+  const fmtX = (x: number) => (xFormatter ? xFormatter(x) : x.toFixed(1))
+  const fmtY = (y: number) => (yFormatter ? yFormatter(y) : `${y.toFixed(1)}${yUnit ? ` ${yUnit}` : ''}`)
+
+  const hoverReadouts = useMemo(() => {
+    if (hoverX === null) return []
+    return series.map((s, si) => {
+      const y = interpolateY(s.points, hoverX)
+      return {
+        id: s.id,
+        label: s.label,
+        color: s.color ?? `var(--chart-series-${(si % 6) + 1})`,
+        y,
+        unit: s.unit ?? yUnit,
+      }
+    })
+  }, [hoverX, series, yUnit])
+
+  const yTicks = [0, 0.25, 0.5, 0.75, 1]
+  const xTicks = [0, 0.25, 0.5, 0.75, 1].map((t) => viewMinX + (viewMaxX - viewMinX) * t)
+
   return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      className={className}
-      style={{ width: '100%', height: 'auto', display: 'block', background: 'var(--bg-editor)', border: '1px solid var(--divider-hairline)' }}
-    >
-      {[0, 0.5, 1].map((t) => (
-        <line
-          key={t}
-          x1={pad.l}
-          x2={width - pad.r}
-          y1={pad.t + plotH * (1 - t)}
-          y2={pad.t + plotH * (1 - t)}
-          stroke="var(--divider-hairline)"
-        />
-      ))}
-      {referenceLines.map((refLine, i) => (
-        <line
-          key={i}
-          x1={pad.l}
-          x2={width - pad.r}
-          y1={sy(refLine.y)}
-          y2={sy(refLine.y)}
-          stroke={refLine.color ?? 'var(--accent-danger)'}
-          strokeDasharray="4 3"
-        />
-      ))}
-      {series.map((s, si) => {
-        const d = s.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ')
-        return (
-          <path
-            key={s.id}
-            d={d}
-            fill="none"
-            stroke={s.color ?? `var(--chart-series-${(si % 6) + 1})`}
-            strokeWidth={2}
-          />
-        )
-      })}
-      {markers.map((m, i) => (
-        <circle
-          key={i}
-          cx={sx(m.x)}
-          cy={sy(m.y)}
-          r={4}
-          fill={m.color ?? 'var(--accent-secondary)'}
-          stroke="var(--bg-editor)"
-          strokeWidth={1.5}
-        />
-      ))}
-    </svg>
+    <div className={`vl-linechart ${className}`.trim()}>
+      {(showLegend || hoverX !== null) && (
+        <div className="vl-linechart-telemetry">
+          {hoverX !== null ? (
+            <>
+              <span className="vl-linechart-xval">{fmtX(hoverX)}</span>
+              {hoverReadouts.map((r) => (
+                <span key={r.id} className="vl-linechart-item">
+                  <VlChartTooltipDot color={r.color} />
+                  <span>{r.label}</span>
+                  <strong>{r.y !== null ? `${r.y.toFixed(1)}${r.unit ? ` ${r.unit}` : ''}` : '—'}</strong>
+                </span>
+              ))}
+            </>
+          ) : (
+            series.map((s, si) => (
+              <span key={s.id} className="vl-linechart-item">
+                <VlChartTooltipDot color={s.color ?? `var(--chart-series-${(si % 6) + 1})`} />
+                <span>{s.label}</span>
+              </span>
+            ))
+          )}
+        </div>
+      )}
+
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="vl-linechart-svg"
+        onPointerMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect()
+          if (rect.width <= 0) return
+          const svgX = ((e.clientX - rect.left) / rect.width) * width
+          const u = Math.max(0, Math.min(1, (svgX - pad.l) / Math.max(1, plotW)))
+          setHoverX(viewMinX + u * (viewMaxX - viewMinX))
+        }}
+        onPointerLeave={() => setHoverX(null)}
+      >
+        <defs>
+          <clipPath id="vl-chart-plot-clip">
+            <rect x={pad.l} y={pad.t - 4} width={plotW} height={plotH + 8} />
+          </clipPath>
+        </defs>
+
+        {yTicks.map((t) => {
+          const yPx = pad.t + plotH * (1 - t)
+          return (
+            <g key={t}>
+              <line x1={pad.l} x2={width - pad.r} y1={yPx} y2={yPx} stroke="var(--divider-hairline)" />
+              <text
+                x={pad.l - 6}
+                y={yPx + 3}
+                textAnchor="end"
+                fontSize={10}
+                fill="var(--text-muted)"
+                fontFamily="var(--font-mono)"
+              >
+                {Math.round(maxY * t)}
+              </text>
+            </g>
+          )
+        })}
+
+        {xTicks.map((xv, i) => (
+          <text
+            key={i}
+            x={sx(xv)}
+            y={height - 6}
+            textAnchor={i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}
+            fontSize={10}
+            fill="var(--text-muted)"
+            fontFamily="var(--font-mono)"
+          >
+            {fmtX(xv)}
+          </text>
+        ))}
+
+        <g clipPath="url(#vl-chart-plot-clip)">
+          {referenceLines.map((refLine, i) => (
+            <g key={i}>
+              <line
+                x1={pad.l}
+                x2={width - pad.r}
+                y1={sy(refLine.y)}
+                y2={sy(refLine.y)}
+                stroke={refLine.color ?? 'var(--accent-danger)'}
+                strokeDasharray="4 3"
+              />
+              {refLine.label && (
+                <text
+                  x={width - pad.r - 4}
+                  y={sy(refLine.y) - 4}
+                  textAnchor="end"
+                  fontSize={10}
+                  fontWeight={700}
+                  fill={refLine.color ?? 'var(--accent-danger)'}
+                >
+                  {refLine.label}
+                </text>
+              )}
+            </g>
+          ))}
+
+          {series.map((s, si) => {
+            if (s.points.length === 0) return null
+            const strokeColor = s.color ?? `var(--chart-series-${(si % 6) + 1})`
+            const lineD = s.points
+              .map((p, i) => `${i === 0 ? 'M' : 'L'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`)
+              .join(' ')
+
+            const hasBand = s.points.some((p) => p.yLow !== undefined && p.yHigh !== undefined)
+            const bandD = hasBand
+              ? [
+                  ...s.points.map(
+                    (p, i) => `${i === 0 ? 'M' : 'L'}${sx(p.x).toFixed(1)},${sy(p.yHigh ?? p.y).toFixed(1)}`,
+                  ),
+                  ...[...s.points]
+                    .reverse()
+                    .map((p) => `L${sx(p.x).toFixed(1)},${sy(p.yLow ?? p.y).toFixed(1)}`),
+                  'Z',
+                ].join(' ')
+              : null
+
+            const areaD = s.fill
+              ? `${lineD} L${sx(s.points[s.points.length - 1]!.x).toFixed(1)},${sy(0).toFixed(1)} L${sx(s.points[0]!.x).toFixed(1)},${sy(0).toFixed(1)} Z`
+              : null
+
+            return (
+              <g key={s.id}>
+                {bandD && <path d={bandD} fill={strokeColor} fillOpacity={0.14} />}
+                {areaD && <path d={areaD} fill={strokeColor} fillOpacity={0.12} />}
+                <path
+                  d={lineD}
+                  fill="none"
+                  stroke={strokeColor}
+                  strokeWidth={2}
+                  strokeDasharray={s.dashed ? '5 4' : undefined}
+                />
+              </g>
+            )
+          })}
+
+          {markers.map((m, i) => (
+            <g key={i}>
+              <line
+                x1={sx(m.x)}
+                x2={sx(m.x)}
+                y1={sy(m.y)}
+                y2={sy(0)}
+                stroke={m.color ?? 'var(--accent-secondary)'}
+                strokeDasharray="2 2"
+                strokeOpacity={0.6}
+              />
+              <circle
+                cx={sx(m.x)}
+                cy={sy(m.y)}
+                r={4.2}
+                fill={m.color ?? 'var(--accent-secondary)'}
+                stroke="var(--bg-editor)"
+                strokeWidth={1.5}
+              />
+            </g>
+          ))}
+
+          {hoverX !== null && (
+            <g>
+              <line
+                x1={sx(hoverX)}
+                x2={sx(hoverX)}
+                y1={pad.t}
+                y2={pad.t + plotH}
+                stroke="var(--divider-strong)"
+                strokeDasharray="3 2"
+              />
+              {hoverReadouts.map(
+                (r) =>
+                  r.y !== null && (
+                    <circle
+                      key={r.id}
+                      cx={sx(hoverX)}
+                      cy={sy(r.y)}
+                      r={4}
+                      fill={r.color}
+                      stroke="var(--bg-editor)"
+                      strokeWidth={1.5}
+                    />
+                  ),
+              )}
+            </g>
+          )}
+        </g>
+      </svg>
+
+      {showScrubber && (
+        <div style={{ marginTop: 6 }}>
+          <VlChartOverviewScrubber start={range[0]} end={range[1]} onChange={setRange} />
+        </div>
+      )}
+    </div>
   )
 }

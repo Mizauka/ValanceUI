@@ -6,6 +6,7 @@ import {
   type ButtonHTMLAttributes,
   type CSSProperties,
   type HTMLAttributes,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
 import { VlIcon } from '../icons/VlIcon'
@@ -17,6 +18,7 @@ import { useMotionOverlay } from '../../hooks/useMotionOverlay'
 export type VlButtonVariant =
   | 'primary'
   | 'primary-soft'
+  | 'primarySoft'
   | 'secondary'
   | 'neutral'
   | 'outline'
@@ -24,8 +26,8 @@ export type VlButtonVariant =
   | 'danger'
   | 'danger-soft'
 
-export type VlButtonSize = 'sm' | 'md' | 'lg'
-export type VlButtonShape = 'rect' | 'pill' | 'circle'
+export type VlButtonSize = 'xs' | 'sm' | 'md' | 'lg'
+export type VlButtonShape = 'morph' | 'rect' | 'pill' | 'circle'
 
 export interface VlButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: VlButtonVariant
@@ -33,39 +35,109 @@ export interface VlButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   shape?: VlButtonShape
   icon?: IconName
   iconRight?: IconName
+  iconTurns?: number
+  iconRightTurns?: number
   loading?: boolean
   block?: boolean
+  active?: boolean
+  elastic?: boolean
+}
+
+const BTN_ICON_SIZE: Record<VlButtonSize, number> = {
+  xs: 11,
+  sm: 12,
+  md: 14,
+  lg: 15,
 }
 
 export const VlButton = forwardRef<HTMLButtonElement, VlButtonProps>(function VlButton(
   {
     variant = 'neutral',
     size = 'md',
-    shape = 'rect',
+    shape = 'morph',
     icon,
     iconRight,
+    iconTurns = 0,
+    iconRightTurns = 0,
     loading = false,
     block = false,
+    active = false,
+    elastic = true,
     disabled,
     className = '',
+    style,
     children,
     type = 'button',
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel,
+    onPointerLeave,
     ...rest
   },
   ref,
 ) {
-  const iconSize = size === 'sm' ? 14 : size === 'lg' ? 17 : 15
+  const isDisabled = Boolean(disabled || loading)
+  const normalizedVariant = variant === 'primarySoft' ? 'primary-soft' : variant
+  const overlay = useMotionOverlay()
+  const elasticPress = useElasticPress({
+    disabled: !elastic || isDisabled,
+    promoteZ: overlay.promote,
+  })
+  const iconSize = BTN_ICON_SIZE[size]
+
   return (
     <button
       ref={ref}
       type={type}
-      disabled={disabled || loading}
-      className={`vl-btn v-${variant} s-${size} sh-${shape}${block ? ' is-block' : ''} ${className}`.trim()}
+      disabled={isDisabled}
+      data-no-drawer-gesture={elastic && !isDisabled ? '' : undefined}
+      data-no-header-drag={elastic && !isDisabled ? '' : undefined}
+      className={`vl-btn v-${normalizedVariant} s-${size} sh-${shape}${block ? ' is-block' : ''}${active ? ' is-active' : ''}${loading ? ' is-loading' : ''}${elasticPress.pressed && !isDisabled ? ' is-pressed' : ''} ${className}`.trim()}
+      style={{ ...elasticPress.style, ...style }}
+      onPointerDown={(e: ReactPointerEvent<HTMLButtonElement>) => {
+        elasticPress.handlers.onPointerDown(e)
+        onPointerDown?.(e)
+      }}
+      onPointerMove={(e: ReactPointerEvent<HTMLButtonElement>) => {
+        elasticPress.handlers.onPointerMove(e)
+        onPointerMove?.(e)
+      }}
+      onPointerUp={(e: ReactPointerEvent<HTMLButtonElement>) => {
+        elasticPress.handlers.onPointerUp()
+        onPointerUp?.(e)
+      }}
+      onPointerCancel={(e: ReactPointerEvent<HTMLButtonElement>) => {
+        elasticPress.handlers.onPointerCancel()
+        onPointerCancel?.(e)
+      }}
+      onPointerLeave={(e: ReactPointerEvent<HTMLButtonElement>) => {
+        elasticPress.handlers.onPointerLeave()
+        onPointerLeave?.(e)
+      }}
       {...rest}
     >
-      {icon && <VlIcon name={icon} size={iconSize} />}
-      {children}
-      {iconRight && <VlIcon name={iconRight} size={iconSize} />}
+      {loading ? (
+        <VlIcon name="refresh" size={iconSize} spin />
+      ) : (
+        icon && (
+          <span
+            className="vl-btn-icon-rot"
+            style={iconTurns ? { transform: `rotate(${iconTurns}turn)` } : undefined}
+          >
+            <VlIcon name={icon} size={iconSize} />
+          </span>
+        )
+      )}
+      {children != null && children !== false && <span className="vl-btn-label">{children}</span>}
+      {iconRight && !loading && (
+        <span
+          className="vl-btn-icon-rot"
+          style={iconRightTurns ? { transform: `rotate(${iconRightTurns}turn)` } : undefined}
+        >
+          <VlIcon name={iconRight} size={iconSize} />
+        </span>
+      )}
     </button>
   )
 })
@@ -81,9 +153,18 @@ export interface VlIconButtonProps extends ButtonHTMLAttributes<HTMLButtonElemen
   icon: IconName
   size?: VlButtonSize
   variant?: 'ghost' | 'neutral' | 'primary' | 'primary-soft' | 'outline' | 'danger'
-  shape?: 'circle' | 'rect'
+  shape?: 'circle' | 'rect' | 'morph'
   active?: boolean
+  elastic?: boolean
   hitPadding?: VlHitPadding
+  iconTurns?: number
+}
+
+const ICON_BTN_SIZE: Record<VlButtonSize, number> = {
+  xs: 13,
+  sm: 15,
+  md: 17,
+  lg: 20,
 }
 
 export const VlIconButton = forwardRef<HTMLButtonElement, VlIconButtonProps>(function VlIconButton(
@@ -93,34 +174,80 @@ export const VlIconButton = forwardRef<HTMLButtonElement, VlIconButtonProps>(fun
     variant = 'ghost',
     shape = 'circle',
     active = false,
+    elastic = true,
     hitPadding,
+    iconTurns = 0,
+    disabled,
     className = '',
     style,
     type = 'button',
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel,
+    onPointerLeave,
     ...rest
   },
   ref,
 ) {
-  const iconSize = size === 'sm' ? 15 : size === 'lg' ? 20 : 17
-  const mergedStyle: CSSProperties | undefined = hitPadding
-    ? {
-        paddingTop: hitPadding.top,
-        paddingRight: hitPadding.right,
-        paddingBottom: hitPadding.bottom,
-        paddingLeft: hitPadding.left,
-        ...style,
-      }
-    : style
+  const iconSize = ICON_BTN_SIZE[size]
+  const overlay = useMotionOverlay()
+  const elasticPress = useElasticPress({
+    disabled: !elastic || Boolean(disabled),
+    promoteZ: overlay.promote,
+  })
+
+  const hasHitPad = Boolean(
+    hitPadding && (hitPadding.top || hitPadding.right || hitPadding.bottom || hitPadding.left),
+  )
+
+  const hitStyle: CSSProperties | undefined = hasHitPad
+    ? ({
+        '--vl-hit-top': `${hitPadding?.top ?? 0}px`,
+        '--vl-hit-right': `${hitPadding?.right ?? 0}px`,
+        '--vl-hit-bottom': `${hitPadding?.bottom ?? 0}px`,
+        '--vl-hit-left': `${hitPadding?.left ?? 0}px`,
+      } as CSSProperties)
+    : undefined
+
   return (
     <button
       ref={ref}
       type={type}
-      style={mergedStyle}
+      disabled={disabled}
       aria-pressed={active || undefined}
-      className={`vl-icon-btn v-${variant} s-${size} sh-${shape}${active ? ' is-active' : ''} ${className}`.trim()}
+      data-no-drawer-gesture={elastic && !disabled ? '' : undefined}
+      data-no-header-drag={elastic && !disabled ? '' : undefined}
+      style={{ ...hitStyle, ...elasticPress.style, ...style }}
+      className={`vl-icon-btn v-${variant} s-${size} sh-${shape}${active ? ' is-active' : ''}${elasticPress.pressed && !disabled ? ' is-pressed' : ''}${hasHitPad ? ' has-hit-pad' : ''} ${className}`.trim()}
+      onPointerDown={(e: ReactPointerEvent<HTMLButtonElement>) => {
+        elasticPress.handlers.onPointerDown(e)
+        onPointerDown?.(e)
+      }}
+      onPointerMove={(e: ReactPointerEvent<HTMLButtonElement>) => {
+        elasticPress.handlers.onPointerMove(e)
+        onPointerMove?.(e)
+      }}
+      onPointerUp={(e: ReactPointerEvent<HTMLButtonElement>) => {
+        elasticPress.handlers.onPointerUp()
+        onPointerUp?.(e)
+      }}
+      onPointerCancel={(e: ReactPointerEvent<HTMLButtonElement>) => {
+        elasticPress.handlers.onPointerCancel()
+        onPointerCancel?.(e)
+      }}
+      onPointerLeave={(e: ReactPointerEvent<HTMLButtonElement>) => {
+        elasticPress.handlers.onPointerLeave()
+        onPointerLeave?.(e)
+      }}
       {...rest}
     >
-      <VlIcon name={icon} size={iconSize} />
+      <span
+        className="vl-btn-icon-rot"
+        style={iconTurns ? { transform: `rotate(${iconTurns}turn)` } : undefined}
+      >
+        <VlIcon name={icon} size={iconSize} />
+      </span>
     </button>
   )
 })
@@ -128,14 +255,17 @@ export const VlIconButton = forwardRef<HTMLButtonElement, VlIconButtonProps>(fun
 export interface VlBadgeProps extends HTMLAttributes<HTMLSpanElement> {
   tone?: 'neutral' | 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'info'
   dot?: boolean
+  icon?: IconName
+  shape?: 'pill' | 'rect'
+  size?: 'sm' | 'md'
 }
 
 export const VlBadge = forwardRef<HTMLSpanElement, VlBadgeProps>(function VlBadge(
-  { tone = 'neutral', dot = false, className = '', children, ...rest },
+  { tone = 'neutral', dot = false, icon, shape = 'pill', size = 'md', className = '', children, ...rest },
   ref,
 ) {
   return (
-    <span ref={ref} className={`vl-badge t-${tone} ${className}`.trim()} {...rest}>
+    <span ref={ref} className={`vl-badge t-${tone} sh-${shape} s-${size} ${className}`.trim()} {...rest}>
       {dot && (
         <span
           style={{
@@ -143,27 +273,46 @@ export const VlBadge = forwardRef<HTMLSpanElement, VlBadgeProps>(function VlBadg
             height: 6,
             borderRadius: '50%',
             background: 'currentColor',
+            flexShrink: 0,
           }}
         />
       )}
+      {icon && <VlIcon name={icon} size={size === 'sm' ? 11 : 12} />}
       {children}
     </span>
   )
 })
 
 export interface VlTagProps extends HTMLAttributes<HTMLSpanElement> {
-  tone?: 'neutral' | 'primary' | 'secondary' | 'danger'
+  tone?: 'neutral' | 'primary' | 'secondary' | 'danger' | 'success' | 'warning' | 'info'
   size?: 'sm' | 'md'
+  icon?: IconName
+  selected?: boolean
   closable?: boolean
   onClose?: () => void
 }
 
 export const VlTag = forwardRef<HTMLSpanElement, VlTagProps>(function VlTag(
-  { tone = 'neutral', size = 'md', closable = false, onClose, className = '', children, ...rest },
+  {
+    tone = 'neutral',
+    size = 'md',
+    icon,
+    selected = false,
+    closable = false,
+    onClose,
+    className = '',
+    children,
+    ...rest
+  },
   ref,
 ) {
   return (
-    <span ref={ref} className={`vl-tag t-${tone} s-${size} ${className}`.trim()} {...rest}>
+    <span
+      ref={ref}
+      className={`vl-tag t-${tone} s-${size}${selected ? ' is-selected' : ''} ${className}`.trim()}
+      {...rest}
+    >
+      {icon && <VlIcon name={icon} size={size === 'sm' ? 11 : 12} />}
       {children}
       {closable && (
         <button
@@ -208,17 +357,29 @@ export interface VlAvatarProps extends HTMLAttributes<HTMLSpanElement> {
   name?: string
   size?: number
   shape?: 'circle' | 'rect'
+  tone?: 'primary' | 'secondary' | 'neutral'
 }
 
 export const VlAvatar = forwardRef<HTMLSpanElement, VlAvatarProps>(function VlAvatar(
-  { src, alt = '', name, size = 34, shape = 'circle', className = '', style, children, ...rest },
+  {
+    src,
+    alt = '',
+    name,
+    size = 34,
+    shape = 'circle',
+    tone = 'primary',
+    className = '',
+    style,
+    children,
+    ...rest
+  },
   ref,
 ) {
   const initials = name ? name.trim().slice(0, 2).toUpperCase() : ''
   return (
     <span
       ref={ref}
-      className={`vl-avatar sh-${shape} ${className}`.trim()}
+      className={`vl-avatar sh-${shape} t-${tone} ${className}`.trim()}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.38), ...style }}
       {...rest}
     >
@@ -308,26 +469,45 @@ export const VlShape = forwardRef<SVGSVGElement, VlShapeProps>(function VlShape(
   )
 })
 
-export interface VlElasticPressProps extends HTMLAttributes<HTMLDivElement>, UseElasticPressOptions {
-  children: ReactNode
+export interface VlElasticPressProps
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'children'>,
+    UseElasticPressOptions {
+  block?: boolean
+  children: ReactNode | ((state: { pressed: boolean }) => ReactNode)
 }
 
-export const VlElasticPress = forwardRef<HTMLDivElement, VlElasticPressProps>(function VlElasticPress(
-  { disabled, pressScale, maxOffset, spring, style, children, ...rest },
-  ref,
-) {
-  const elastic = useElasticPress({ disabled, pressScale, maxOffset, spring })
-  return (
-    <div
-      ref={ref}
-      {...elastic.handlers}
-      style={{ display: 'inline-flex', ...elastic.style, ...style }}
-      {...rest}
-    >
-      {children}
-    </div>
-  )
-})
+export const VlElasticPress = forwardRef<HTMLDivElement, VlElasticPressProps>(
+  function VlElasticPress(
+    { disabled, pressScale, maxOffset, spring, block = false, style, children, ...rest },
+    ref,
+  ) {
+    const overlay = useMotionOverlay()
+    const elastic = useElasticPress({
+      disabled,
+      pressScale,
+      maxOffset,
+      spring,
+      promoteZ: overlay.promote,
+    })
+    return (
+      <div
+        ref={ref}
+        {...elastic.handlers}
+        data-no-drawer-gesture={!disabled ? '' : undefined}
+        data-no-header-drag={!disabled ? '' : undefined}
+        style={{
+          display: block ? 'flex' : 'inline-flex',
+          width: block ? '100%' : undefined,
+          ...elastic.style,
+          ...style,
+        }}
+        {...rest}
+      >
+        {typeof children === 'function' ? children({ pressed: elastic.pressed }) : children}
+      </div>
+    )
+  },
+)
 
 export interface VlFocusableProps extends HTMLAttributes<HTMLDivElement> {
   disabled?: boolean

@@ -1,15 +1,20 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
 
 export interface VlMotionOverlayContext {
   active: boolean
   trigger: (durationMs?: number) => void
   setActive: (active: boolean) => void
+  /** Allocate a monotonically rising local z-index for elastic press/drag promotion. */
+  promote: () => number
 }
+
+let fallbackZ = 500
 
 const MotionOverlayContext = createContext<VlMotionOverlayContext | null>(null)
 
 export function MotionOverlayProvider({ children }: { children: ReactNode }) {
   const [active, setActive] = useState(false)
+  const zCounterRef = useRef(500)
 
   const trigger = useCallback((durationMs = 260) => {
     setActive(true)
@@ -18,9 +23,15 @@ export function MotionOverlayProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const promote = useCallback(() => {
+    zCounterRef.current += 1
+    if (zCounterRef.current > 850) zCounterRef.current = 501
+    return zCounterRef.current
+  }, [])
+
   const value = useMemo<VlMotionOverlayContext>(
-    () => ({ active, trigger, setActive }),
-    [active, trigger],
+    () => ({ active, trigger, setActive, promote }),
+    [active, trigger, promote],
   )
 
   return <MotionOverlayContext.Provider value={value}>{children}</MotionOverlayContext.Provider>
@@ -33,5 +44,10 @@ export function useMotionOverlay(): VlMotionOverlayContext {
     active: false,
     trigger: () => {},
     setActive: () => {},
+    promote: () => {
+      fallbackZ += 1
+      if (fallbackZ > 850) fallbackZ = 501
+      return fallbackZ
+    },
   }
 }

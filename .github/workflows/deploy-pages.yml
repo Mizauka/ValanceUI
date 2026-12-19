@@ -38,19 +38,18 @@ jobs:
       - name: Run unit tests
         run: pnpm test
 
-      - name: Build Vue library & VitePress theme
-        run: pnpm build:vue && pnpm build:theme
+      - name: Build Vue, React & VitePress theme libraries
+        run: pnpm build:vue && pnpm build:react && pnpm build:theme
 
-      - name: Build Component Demo & Blog Template for GitHub Pages
-        env:
-          VITE_BASE: /${{ github.event.repository.name }}/
-          VITEPRESS_BASE: /${{ github.event.repository.name }}/blog/
+      - name: Build Vue Demo, React Demo & Blog Template for GitHub Pages
         run: |
-          pnpm build:demo
-          pnpm build:blog
+          VITE_BASE="/${{ github.event.repository.name }}/" pnpm build:demo
+          VITE_BASE="/${{ github.event.repository.name }}/react/" pnpm build:demo-react
+          VITEPRESS_BASE="/${{ github.event.repository.name }}/blog/" pnpm build:blog
           rm -rf pages-dist
-          mkdir -p pages-dist/blog
+          mkdir -p pages-dist/react pages-dist/blog
           cp -r apps/demo/dist/* pages-dist/
+          cp -r apps/demo-react/dist/* pages-dist/react/
           cp -r apps/blog-template/docs/.vitepress/dist/* pages-dist/blog/
           touch pages-dist/.nojekyll
 

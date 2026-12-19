@@ -2,9 +2,12 @@ import {
   createContext,
   forwardRef,
   useContext,
+  useEffect,
+  useRef,
   useState,
   type CSSProperties,
   type HTMLAttributes,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
 import { VlIcon } from '../icons/VlIcon'
@@ -12,6 +15,7 @@ import type { IconName } from '../icons/iconRegistry'
 import { VlBadge, VlDivider } from '../primitives'
 import { useSplitResize } from '../../hooks/useSplitResize'
 import { useBackHandler } from '../../hooks/useBackNavigation'
+import { vlRubberBand } from '../../styles/vlSpring'
 
 // ─── Core Containers ─────────────────────────────────────────────────
 export const VlCard = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function VlCard(
@@ -33,7 +37,7 @@ export const VlScrollArea = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivEle
     return (
       <div
         ref={ref}
-        className={className}
+        className={`vl-scroll-area ${className}`.trim()}
         style={{ overflowY: 'auto', minHeight: 0, flex: 1, ...style }}
         {...rest}
       />
@@ -60,7 +64,7 @@ export function VlSplitPane({
   storageKey,
   className = '',
 }: VlSplitPaneProps) {
-  const { width, onHandlePointerDown } = useSplitResize({
+  const { width, setWidth, dragging, onHandlePointerDown } = useSplitResize({
     initialWidth,
     minWidth,
     maxWidth,
@@ -68,28 +72,34 @@ export function VlSplitPane({
   })
   return (
     <div className={className} style={{ display: 'flex', flex: 1, minHeight: 0, minWidth: 0 }}>
-      <div style={{ width, flexShrink: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>{left}</div>
+      <div style={{ width, flexShrink: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        {left}
+      </div>
       <div
         role="separator"
         aria-orientation="vertical"
+        aria-valuenow={Math.round(width)}
+        aria-valuemin={minWidth}
+        aria-valuemax={maxWidth}
+        className={`vl-split-sash${dragging ? ' is-dragging' : ''}`}
         onPointerDown={onHandlePointerDown}
-        style={{
-          width: 4,
-          cursor: 'col-resize',
-          background: 'var(--divider-hairline)',
-          flexShrink: 0,
-        }}
+        onDoubleClick={() => setWidth(initialWidth)}
       />
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>{right}</div>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        {right}
+      </div>
     </div>
   )
 }
 
+// ─── VlPushDrawer (1:1 Interactive Gesture Push Drawer) ──────────────
 export interface VlPushDrawerProps {
   open: boolean
   onOpenChange?: (open: boolean) => void
   drawer: ReactNode
   drawerWidth?: number
+  fullScreen?: boolean
+  edgeWidth?: number
   children: ReactNode
   className?: string
 }
@@ -99,43 +109,149 @@ export function VlPushDrawer({
   onOpenChange,
   drawer,
   drawerWidth = 300,
+  fullScreen = false,
+  edgeWidth = 28,
   children,
   className = '',
 }: VlPushDrawerProps) {
+  const hostRef = useRef<HTMLDivElement | null>(null)
+  const [dragProgress, setDragProgress] = useState<number | null>(null)
+  const dragRef = useRef<{
+    pointerId: number
+    startX: number
+    startY: number
+    lastX: number
+    lastT: number
+    vx: number
+    baseProgress: number
+    locked: boolean
+    cancelled: boolean
+    width: number
+  } | null>(null)
+
   useBackHandler(open, () => {
     onOpenChange?.(false)
     return true
   }, 20)
 
+  const resolvedWidth = () => {
+    if (fullScreen && hostRef.current && hostRef.current.clientWidth > 0) {
+      return hostRef.current.clientWidth
+    }
+    return drawerWidth
+  }
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null
+    if (target?.closest('[data-no-drawer-gesture], [data-vl-gesture-ignore="true"]')) return
+    const rect = hostRef.current?.getBoundingClientRect()
+    if (!rect) return
+    const localX = e.clientX - rect.left
+    if (!open && localX > edgeWidth) return
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      lastT: performance.now(),
+      vx: 0,
+      baseProgress: open ? 1 : 0,
+      locked: false,
+      cancelled: false,
+      width: Math.max(120, resolvedWidth()),
+    }
+  }
+
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current
+    if (!d || d.cancelled || d.pointerId !== e.pointerId) return
+    const dx = e.clientX - d.startX
+    const dy = e.clientY - d.startY
+    if (!d.locked) {
+      if (Math.hypot(dx, dy) < 8) return
+      if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+        d.cancelled = true
+        return
+      }
+      d.locked = true
+    }
+    const now = performance.now()
+    const dt = Math.max(1, now - d.lastT)
+    d.vx = ((e.clientX - d.lastX) / dt) * 1000
+    d.lastX = e.clientX
+    d.lastT = now
+
+    const raw = d.baseProgress + dx / d.width
+    const clamped =
+      raw < 0
+        ? vlRubberBand(raw, 0.06, 0.4)
+        : raw > 1
+          ? 1 + vlRubberBand(raw - 1, 0.06, 0.4)
+          : raw
+    setDragProgress(clamped)
+  }
+
+  const finishDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current
+    if (!d || d.pointerId !== e.pointerId) return
+    dragRef.current = null
+    if (!d.locked || dragProgress === null) {
+      setDragProgress(null)
+      return
+    }
+    const nextOpen =
+      Math.abs(d.vx) > 360 ? d.vx > 0 : dragProgress >= 0.45
+    setDragProgress(null)
+    if (nextOpen !== open) onOpenChange?.(nextOpen)
+  }
+
+  const p = dragProgress ?? (open ? 1 : 0)
+  const clampedP = Math.max(0, Math.min(1, p))
+  const wCss = fullScreen ? '100%' : `${drawerWidth}px`
+  const dragging = dragProgress !== null
+  // Progressive veil fades down to 0 when fullScreen reaches 1
+  const veilOpacity = fullScreen ? Math.max(0, Math.sin(clampedP * Math.PI) * 0.14) : clampedP * 0.22
+
   return (
-    <div className={className} style={{ position: 'relative', overflow: 'hidden', display: 'flex', flex: 1, minHeight: 0 }}>
+    <div
+      ref={hostRef}
+      className={`vl-push-drawer ${className}`.trim()}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={finishDrag}
+      onPointerCancel={finishDrag}
+    >
       <aside
+        className="vl-push-drawer-pane"
         style={{
-          position: 'absolute',
-          inset: '0 auto 0 0',
-          width: drawerWidth,
-          background: 'var(--bg-sidebar)',
-          borderRight: '1px solid var(--divider-hairline)',
-          transform: `translate3d(${open ? 0 : -drawerWidth}px, 0, 0)`,
-          transition: 'transform 260ms var(--ease-decel)',
-          zIndex: 10,
-          display: 'flex',
-          flexDirection: 'column',
+          width: wCss,
+          transform: `translate3d(${((p - 1) * 100).toFixed(2)}%, 0, 0)`,
+          transition: dragging ? 'none' : 'transform 260ms var(--ease-decel)',
         }}
       >
         {drawer}
       </aside>
       <div
+        className="vl-push-drawer-main"
         style={{
-          flex: 1,
-          minWidth: 0,
-          transform: `translate3d(${open ? drawerWidth : 0}px, 0, 0)`,
-          transition: 'transform 260ms var(--ease-decel)',
-          display: 'flex',
-          flexDirection: 'column',
+          transform: fullScreen
+            ? `translate3d(${(p * 100).toFixed(2)}%, 0, 0)`
+            : `translate3d(${(p * drawerWidth).toFixed(1)}px, 0, 0)`,
+          transition: dragging ? 'none' : 'transform 260ms var(--ease-decel)',
         }}
       >
         {children}
+        {clampedP > 0.01 && (
+          <div
+            aria-hidden="true"
+            className="vl-push-drawer-veil"
+            style={{
+              opacity: veilOpacity,
+              pointerEvents: open && !fullScreen ? 'auto' : 'none',
+            }}
+            onClick={() => open && onOpenChange?.(false)}
+          />
+        )}
       </div>
     </div>
   )
@@ -163,7 +279,14 @@ export function VlWorkbenchShell({
   return (
     <div
       className={className}
-      style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', minHeight: 0, background: 'var(--bg-base)' }}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        width: '100%',
+        height: '100%',
+        minHeight: 0,
+        background: 'var(--bg-base)',
+      }}
     >
       {titleBar}
       <div style={{ display: 'flex', flex: 1, minHeight: 0, minWidth: 0 }}>
@@ -189,8 +312,11 @@ export function VlCollapse({
   children: ReactNode
   className?: string
 }) {
-  if (!open) return null
-  return <div className={className}>{children}</div>
+  return (
+    <div className={`vl-collapse${open ? ' is-open' : ''} ${className}`.trim()} aria-hidden={!open}>
+      <div className="vl-collapse-inner">{open && children}</div>
+    </div>
+  )
 }
 
 export interface VlAccordionProps {
@@ -252,37 +378,109 @@ export function VlAccordion({
 
 export function VlPullRefresh({
   refreshing = false,
+  threshold = 64,
   onRefresh,
   children,
   className = '',
 }: {
   refreshing?: boolean
+  threshold?: number
   onRefresh?: () => void
   children: ReactNode
   className?: string
 }) {
+  const [pullY, setPullY] = useState(0)
+  const hostRef = useRef<HTMLDivElement | null>(null)
+  const startYRef = useRef<number | null>(null)
+
+  const onDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (refreshing) return
+    if (hostRef.current && hostRef.current.scrollTop > 0) return
+    startYRef.current = e.clientY
+  }
+
+  const onMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (startYRef.current === null || refreshing) return
+    const dy = e.clientY - startYRef.current
+    if (dy <= 0) {
+      setPullY(0)
+      return
+    }
+    setPullY(vlRubberBand(dy * 0.55, threshold * 1.4, 0.55))
+  }
+
+  const onUp = () => {
+    if (startYRef.current === null) return
+    startYRef.current = null
+    if (pullY >= threshold * 0.8) {
+      onRefresh?.()
+    }
+    setPullY(0)
+  }
+
+  const indicatorH = refreshing ? 38 : pullY
+
   return (
-    <div className={className} data-refreshing={refreshing || undefined} onDoubleClick={() => onRefresh?.()}>
+    <div
+      ref={hostRef}
+      className={`vl-pull-refresh ${className}`.trim()}
+      data-refreshing={refreshing || undefined}
+      onPointerDown={onDown}
+      onPointerMove={onMove}
+      onPointerUp={onUp}
+      onPointerCancel={onUp}
+      onDoubleClick={() => onRefresh?.()}
+    >
+      {indicatorH > 4 && (
+        <div className="vl-pull-indicator" style={{ height: indicatorH }}>
+          <VlIcon
+            name="refresh"
+            size={16}
+            spin={refreshing}
+            style={{
+              color: 'var(--accent-primary-text)',
+              transform: refreshing ? undefined : `rotate(${Math.round((pullY / threshold) * 240)}deg)`,
+            }}
+          />
+        </div>
+      )}
       {children}
     </div>
   )
 }
 
 export function VlSnapPager({
+  activeIndex,
+  onIndexChange,
   children,
   className = '',
 }: {
+  activeIndex?: number
+  onIndexChange?: (index: number) => void
   children: ReactNode
   className?: string
 }) {
+  const ref = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (activeIndex === undefined || !ref.current) return
+    const el = ref.current
+    const targetLeft = activeIndex * el.clientWidth
+    if (Math.abs(el.scrollLeft - targetLeft) > 4 && typeof el.scrollTo === 'function') {
+      el.scrollTo({ left: targetLeft, behavior: 'smooth' })
+    }
+  }, [activeIndex])
+
   return (
     <div
-      className={className}
-      style={{
-        display: 'flex',
-        overflowX: 'auto',
-        scrollSnapType: 'x mandatory',
-        width: '100%',
+      ref={ref}
+      className={`vl-snap-pager ${className}`.trim()}
+      onScroll={(e) => {
+        if (!onIndexChange) return
+        const el = e.currentTarget
+        if (el.clientWidth <= 0) return
+        const idx = Math.round(el.scrollLeft / el.clientWidth)
+        if (idx !== activeIndex) onIndexChange(idx)
       }}
     >
       {children}
@@ -304,7 +502,11 @@ export function VlTransitionSwitcher({
   className?: string
 }) {
   return (
-    <div key={activeKey} data-transition={variant} className={className}>
+    <div
+      key={activeKey}
+      data-transition={variant}
+      className={`vl-transition-view tr-${variant} ${className}`.trim()}
+    >
       {children}
     </div>
   )
@@ -347,7 +549,7 @@ export function VlFlipListTile({
 // ─── Gesture Ignore Zones ────────────────────────────────────────────
 export function VlGestureIgnoreZone({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <div data-vl-gesture-ignore="true" className={className}>
+    <div data-vl-gesture-ignore="true" data-no-drawer-gesture="" className={className}>
       {children}
     </div>
   )
@@ -355,7 +557,7 @@ export function VlGestureIgnoreZone({ children, className = '' }: { children: Re
 
 export function VlHeaderDragIgnoreZone({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <div data-vl-header-drag-ignore="true" className={className}>
+    <div data-vl-header-drag-ignore="true" data-no-header-drag="" className={className}>
       {children}
     </div>
   )
@@ -509,7 +711,11 @@ export function VlDashboardEditBar({
             Reset
           </button>
         )}
-        <button type="button" className={`vl-btn ${editing ? 'v-primary' : 'v-neutral'} s-sm sh-pill`} onClick={onToggle}>
+        <button
+          type="button"
+          className={`vl-btn ${editing ? 'v-primary' : 'v-neutral'} s-sm sh-pill`}
+          onClick={onToggle}
+        >
           {editing ? 'Done' : 'Edit'}
         </button>
       </div>
@@ -529,7 +735,10 @@ export function VlEditableDashboardTile({
   className?: string
 }) {
   return (
-    <div className={className} style={{ position: 'relative', border: editing ? '1px dashed var(--accent-primary)' : undefined }}>
+    <div
+      className={className}
+      style={{ position: 'relative', border: editing ? '1px dashed var(--accent-primary)' : undefined }}
+    >
       {editing && onRemove && (
         <button
           type="button"
@@ -588,7 +797,10 @@ export function VlSectionHeader({
 
 export function VlSubHeader({ title, className = '' }: { title: string; className?: string }) {
   return (
-    <div className={className} style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', padding: '6px 0' }}>
+    <div
+      className={className}
+      style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', padding: '6px 0' }}
+    >
       {title}
     </div>
   )
@@ -695,7 +907,10 @@ export function VlFieldLabel({
   className?: string
 }) {
   return (
-    <div className={className} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}>
+    <div
+      className={className}
+      style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, fontWeight: 600, marginBottom: 4 }}
+    >
       <span>
         {label}
         {required && <span style={{ color: 'var(--accent-danger)', marginLeft: 3 }}>*</span>}

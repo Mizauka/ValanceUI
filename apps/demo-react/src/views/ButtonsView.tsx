@@ -10,7 +10,7 @@ import {
   VlTag,
   useToast,
   type SegmentOption,
-} from '@mizauka/valance-ui-react'
+} from '@mizauka/valance-ui/react'
 import { useDemoI18n } from '../i18n'
 
 const DEFAULT_TAGS = ['React 19', 'Flat Geometric', 'No Shadow', 'Dock-to-Sheet', 'Push Drawer']

@@ -21,7 +21,7 @@ import {
   type CommandPaletteItem,
   type DropdownItem,
   type M3ShapeName,
-} from '@mizauka/valance-ui-react'
+} from '@mizauka/valance-ui/react'
 import { useDemoI18n } from '../i18n'
 
 const EMPTY_MORPH_SHAPES: M3ShapeName[] = ['clover-4', 'cookie-7', 'flower', 'puffy']

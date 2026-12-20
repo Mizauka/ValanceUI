@@ -23,7 +23,7 @@ import {
   type StepItem,
   type TabBarItem,
   type TabOption,
-} from '@mizauka/valance-ui-react'
+} from '@mizauka/valance-ui/react'
 import { useDemoI18n } from '../i18n'
 
 export default function NavigationView() {

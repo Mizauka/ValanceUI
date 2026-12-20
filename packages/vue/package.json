@@ -1,7 +1,7 @@
 {
   "name": "@mizauka/valance-ui-vue",
   "version": "0.5.0-alpha.1",
-  "description": "Valance UI — Flat Geometric + Material 3 Expressive Vue 3 Design System & Component Library",
+  "description": "Valance UI — Vue 3 Entry Bridge for @mizauka/valance-ui",
   "license": "MIT",
   "author": "Mizauka",
   "homepage": "https://mizauka.github.io/ValanceUI/",
@@ -56,12 +56,15 @@
   "engines": {
     "node": ">=18.0.0"
   },
+  "dependencies": {
+    "@mizauka/valance-ui": "workspace:*"
+  },
   "peerDependencies": {
     "vue": "^3.5.0"
   },
   "scripts": {
-    "build": "vite build && vue-tsc -p tsconfig.build.json && node scripts/copy-css.mjs",
-    "typecheck": "vue-tsc --noEmit",
+    "build": "vite build && tsc -p tsconfig.build.json && node scripts/copy-css.mjs",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "prepublishOnly": "pnpm run build"
   }

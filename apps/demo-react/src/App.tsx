@@ -34,7 +34,7 @@ import {
   type SideNavItem,
   type TabBarItem,
   type ThemePreference,
-} from '@mizauka/valance-ui-react'
+} from '@mizauka/valance-ui/react'
 import { useDemoI18n } from './i18n'
 import OverviewView from './views/OverviewView'
 import ColorsView from './views/ColorsView'
@@ -754,7 +754,7 @@ export default function App() {
                 <VlBadge tone="secondary" size="xs">
                   v1.0.0
                 </VlBadge>
-                <span>@mizauka/valance-ui-react</span>
+                <span>@mizauka/valance-ui/react</span>
                 <span className="st-muted">{t.app.statusBar.tabsCount(openTabs.length)}</span>
               </>
             }

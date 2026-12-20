@@ -1,4 +1,4 @@
-import type { AccentScheme, ThemePreference } from '@mizauka/valance-ui-react'
+import type { AccentScheme, ThemePreference } from '@mizauka/valance-ui/react'
 
 export interface DemoSectionText {
   title: string

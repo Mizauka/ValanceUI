@@ -38,8 +38,8 @@ jobs:
       - name: Run unit tests
         run: pnpm test
 
-      - name: Build Vue, React & VitePress theme libraries
-        run: pnpm build:vue && pnpm build:react && pnpm build:theme
+      - name: Build Core, Vue, React & VitePress theme libraries
+        run: pnpm build:core && pnpm build:vue && pnpm build:react && pnpm build:theme
 
       - name: Build Vue Demo, React Demo & Blog Template for GitHub Pages
         run: |

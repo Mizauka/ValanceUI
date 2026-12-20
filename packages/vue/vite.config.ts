@@ -13,7 +13,7 @@ export default defineConfig({
     },
     cssCodeSplit: false,
     rollupOptions: {
-      external: ['vue'],
+      external: ['vue', /^@mizauka\/valance-ui/],
       output: {
         globals: {
           vue: 'Vue',

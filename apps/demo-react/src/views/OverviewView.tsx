@@ -7,7 +7,7 @@ import {
   VlStatTile,
   getAllIconNames,
   useThemeMode,
-} from '@mizauka/valance-ui-react'
+} from '@mizauka/valance-ui/react'
 import { useDemoI18n } from '../i18n'
 
 const ICON_COUNT = getAllIconNames().length

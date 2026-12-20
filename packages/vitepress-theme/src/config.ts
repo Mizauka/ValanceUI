@@ -47,6 +47,7 @@ export function defineValanceConfig(
   })
 
   const requiredNoExternal = [
+    '@mizauka/valance-ui',
     '@mizauka/valance-ui-vue',
     '@mizauka/valance-ui-vitepress-theme',
   ]

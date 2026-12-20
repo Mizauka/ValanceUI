@@ -1,6 +1,6 @@
-# Valance UI (`@mizauka/valance-ui-*`)
+# Valance UI (`@mizauka/valance-ui`)
 
-基于 **CatsOnPlains** 与 **The-Valence-Project** 提炼而成的普适 **Vue 3 & React 18/19 扁平几何 + M3 Expressive 设计系统、组件库、交互演示台、VitePress 主题与博客模板**。
+基于 **CatsOnPlains** 与 **The-Valence-Project** 提炼而成的跨框架单包 **Vue 3 & React 18/19 扁平几何 + M3 Expressive 设计系统、组件库、交互演示台、VitePress 主题与博客模板**。所有组件、物理引擎、取色引擎与样式仅在 `@mizauka/valance-ui` 中维护唯一源码，通过极薄双端适配层（`@mizauka/valance-ui/vue` 与 `@mizauka/valance-ui/react`）输出原生组件绑定并保持 100% 一致的 DOM 结构与视觉表现。
 
 - **在线演示（GitHub Pages）**：
   - 组件库与设计规范交互演示（Vue）：`https://mizauka.github.io/ValanceUI/`
@@ -44,11 +44,12 @@
 
 | 包 / 应用 | 路径 | 说明 |
 |---|---|---|
-| `@mizauka/valance-ui-vue` | `packages/vue` | 核心 Vue 3 组件库（110+ 组件、几何 SVG 图标、35 种 M3E 矢量图形、Composables、Monet/Pride 取色引擎、弹簧物理引擎） |
-| `@mizauka/valance-ui-react` | `packages/react` | 核心 React 18/19 组件库（与 Vue 版功能对齐的 114 个组件、12 个 Hooks、`ValanceProvider`、弹簧物理、M3E 图形与取色引擎） |
+| `@mizauka/valance-ui` | `packages/valance-ui` | 跨框架统一核心单包：无框架依赖内核（`.`）、原生 Vue 3 绑定（`./vue`）、原生 React 18/19 绑定（`./react`）及唯一共享样式表（`./style.css` 等） |
+| `@mizauka/valance-ui-vue` | `packages/vue` | Vue 3 兼容再导出桥接包（直接重导出 `@mizauka/valance-ui/vue` 与共享 CSS） |
+| `@mizauka/valance-ui-react` | `packages/react` | React 18/19 兼容再导出桥接包（直接重导出 `@mizauka/valance-ui/react` 与共享 CSS） |
 | `@mizauka/valance-ui-vitepress-theme` | `packages/vitepress-theme` | VitePress 扁平几何工作台 & 博客主题（含 Node 安全入口 `@mizauka/valance-ui-vitepress-theme/config`） |
-| `@mizauka/valance-ui-demo` | `apps/demo` | Vue 设计系统与组件交互式演示应用（11 个专题视图 + `Ctrl+K` 命令搜索面板） |
-| `@mizauka/valance-ui-demo-react` | `apps/demo-react` | React 设计系统与组件交互式演示应用（三端响应式工作台、4 语言、11 个专题视图 + `Ctrl+K` 命令面板） |
+| `@mizauka/valance-ui-demo` | `apps/demo` | Vue 设计系统与组件交互式演示应用（接入 `@mizauka/valance-ui/vue`，11 个专题视图 + `Ctrl+K` 命令搜索面板） |
+| `@mizauka/valance-ui-demo-react` | `apps/demo-react` | React 设计系统与组件交互式演示应用（接入 `@mizauka/valance-ui/react`，三端响应式工作台、4 语言、11 个专题视图 + `Ctrl+K` 命令面板） |
 | `@mizauka/valance-ui-blog-template` | `apps/blog-template` | 使用 `@mizauka/valance-ui-vitepress-theme` 构建的 VitePress 博客网站模板 |
 
 ---
@@ -56,17 +57,18 @@
 ## 安装（npm）
 
 ```bash
-# 核心 Vue 3 组件库（当前预发布通道 alpha）
-pnpm add @mizauka/valance-ui-vue@alpha
+# 统一单包（同时支持 @mizauka/valance-ui/vue 与 @mizauka/valance-ui/react 子路径）
+pnpm add @mizauka/valance-ui@alpha
 
-# 核心 React 18 / 19 组件库
+# 既有单框架兼容包名（内部重导出 @mizauka/valance-ui 对应端绑定）
+pnpm add @mizauka/valance-ui-vue@alpha
 pnpm add @mizauka/valance-ui-react@alpha
 
 # 如需 VitePress 博客与工作台主题
 pnpm add @mizauka/valance-ui-vitepress-theme@alpha
 ```
 
-> 详细组件与主题接入方式见 [`packages/vue/README.md`](./packages/vue/README.md)、[`packages/react/README.md`](./packages/react/README.md) 与 [`packages/vitepress-theme/README.md`](./packages/vitepress-theme/README.md)。
+> 详细组件与主题接入方式见 [`packages/valance-ui/README.md`](./packages/valance-ui/README.md)、[`packages/vue/README.md`](./packages/vue/README.md)、[`packages/react/README.md`](./packages/react/README.md) 与 [`packages/vitepress-theme/README.md`](./packages/vitepress-theme/README.md)。
 
 ---
 

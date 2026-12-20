@@ -11,7 +11,7 @@ import {
   type AccentScheme,
   type SegmentOption,
   type ThemePreference,
-} from '@mizauka/valance-ui-react'
+} from '@mizauka/valance-ui/react'
 import { useDemoI18n } from '../i18n'
 
 const CHART_TOKENS = [

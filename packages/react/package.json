@@ -1,7 +1,7 @@
 {
   "name": "@mizauka/valance-ui-react",
   "version": "0.5.0-alpha.1",
-  "description": "Valance UI — Flat Geometric + Material 3 Expressive React 18/19 Design System & Component Library",
+  "description": "Valance UI — React 18/19 Entry Bridge for @mizauka/valance-ui",
   "license": "MIT",
   "author": "Mizauka",
   "homepage": "https://mizauka.github.io/ValanceUI/",
@@ -56,6 +56,9 @@
   },
   "engines": {
     "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@mizauka/valance-ui": "workspace:*"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0",

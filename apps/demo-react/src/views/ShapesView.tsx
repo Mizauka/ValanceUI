@@ -14,7 +14,7 @@ import {
   type M3ShapeCategory,
   type M3ShapeName,
   type SegmentOption,
-} from '@mizauka/valance-ui-react'
+} from '@mizauka/valance-ui/react'
 import { useDemoI18n } from '../i18n'
 
 const AUTO_CYCLE_SHAPES: M3ShapeName[] = [

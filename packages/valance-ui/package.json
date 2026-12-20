@@ -1,0 +1,94 @@
+{
+  "name": "@mizauka/valance-ui",
+  "version": "0.5.0-alpha.1",
+  "description": "Valance UI — Unified Flat Geometric + Material 3 Expressive Cross-Framework Design System (Core + Vue 3 + React 18/19)",
+  "license": "MIT",
+  "author": "Mizauka",
+  "homepage": "https://mizauka.github.io/ValanceUI/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mizauka/ValanceUI.git",
+    "directory": "packages/valance-ui"
+  },
+  "bugs": {
+    "url": "https://github.com/Mizauka/ValanceUI/issues"
+  },
+  "keywords": [
+    "valance-ui",
+    "design-system",
+    "ui",
+    "components",
+    "vue",
+    "vue3",
+    "react",
+    "react18",
+    "react19",
+    "material-3-expressive",
+    "flat-geometric",
+    "monet-theme",
+    "spring-physics"
+  ],
+  "type": "module",
+  "main": "./dist/core.mjs",
+  "module": "./dist/core.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/core.mjs"
+    },
+    "./vue": {
+      "types": "./dist/vue.d.ts",
+      "import": "./dist/vue.mjs"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "import": "./dist/react.mjs"
+    },
+    "./style.css": "./dist/style.css",
+    "./tokens.css": "./dist/tokens.css",
+    "./base.css": "./dist/base.css",
+    "./prose.css": "./dist/prose.css",
+    "./workbench.css": "./dist/workbench.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": [
+    "**/*.css",
+    "./dist/core.mjs",
+    "./dist/vue.mjs",
+    "./dist/react.mjs"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0",
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "vue": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json && node scripts/copy-css.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "pnpm run build"
+  }
+}

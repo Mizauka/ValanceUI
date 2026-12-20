@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react'
-import { useLocale, type SideNavGroup, type ValanceLocale } from '@mizauka/valance-ui-react'
+import { useLocale, type SideNavGroup, type ValanceLocale } from '@mizauka/valance-ui/react'
 import { DEMO_SECTIONS, buildDemoNavGroups, type DemoSectionMeta } from '../demoCatalog'
 import type { DemoMessages } from './types'
 import { DEMO_ZH_CN } from './zh-CN'

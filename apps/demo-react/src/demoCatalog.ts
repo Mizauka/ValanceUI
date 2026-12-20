@@ -1,4 +1,4 @@
-import type { IconName, SideNavGroup } from '@mizauka/valance-ui-react'
+import type { IconName, SideNavGroup } from '@mizauka/valance-ui/react'
 
 export interface DemoSectionMeta {
   id: string

@@ -23,7 +23,7 @@ import {
   type DockSheetMorphState,
   type SegmentOption,
   type SideNavGroup,
-} from '@mizauka/valance-ui-react'
+} from '@mizauka/valance-ui/react'
 import { useDemoI18n } from '../i18n'
 
 const NUMBERS_14 = Array.from({ length: 14 }, (_, i) => i + 1)

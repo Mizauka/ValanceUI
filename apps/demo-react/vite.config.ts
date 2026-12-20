@@ -5,7 +5,7 @@ export default defineConfig({
   base: process.env.VITE_BASE || '/',
   plugins: [react()],
   optimizeDeps: {
-    exclude: ['@mizauka/valance-ui-react'],
+    exclude: ['@mizauka/valance-ui'],
   },
   server: {
     port: 5176,

@@ -7,7 +7,7 @@ import {
   VlSegmentedControl,
   useWidthTransition,
   type SegmentOption,
-} from '@mizauka/valance-ui-react'
+} from '@mizauka/valance-ui/react'
 import { useDemoI18n } from '../i18n'
 
 const WIDTH_MAP = { narrow: 420, standard: 620, wide: 820 } as const

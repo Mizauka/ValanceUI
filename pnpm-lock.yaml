@@ -74,18 +74,18 @@ importers:
 
   apps/demo:
     dependencies:
-      '@mizauka/valance-ui-vue':
+      '@mizauka/valance-ui':
         specifier: workspace:*
-        version: link:../../packages/vue
+        version: link:../../packages/valance-ui
       vue:
         specifier: ^3.5.13
         version: 3.5.46(typescript@5.9.3)
 
   apps/demo-react:
     dependencies:
-      '@mizauka/valance-ui-react':
+      '@mizauka/valance-ui':
         specifier: workspace:*
-        version: link:../../packages/react
+        version: link:../../packages/valance-ui
       react:
         specifier: ^19.1.0
         version: 19.3.1
@@ -111,12 +111,27 @@ importers:
 
   packages/react:
     dependencies:
+      '@mizauka/valance-ui':
+        specifier: workspace:*
+        version: link:../valance-ui
       react:
         specifier: ^18.0.0 || ^19.0.0
         version: 19.3.1
       react-dom:
         specifier: ^18.0.0 || ^19.0.0
         version: 19.3.1(react@19.3.1)
+
+  packages/valance-ui:
+    dependencies:
+      react:
+        specifier: ^18.0.0 || ^19.0.0
+        version: 19.3.1
+      react-dom:
+        specifier: ^18.0.0 || ^19.0.0
+        version: 19.3.1(react@19.3.1)
+      vue:
+        specifier: ^3.5.0
+        version: 3.5.46(typescript@5.9.3)
 
   packages/vitepress-theme:
     dependencies:
@@ -132,6 +147,9 @@ importers:
 
   packages/vue:
     dependencies:
+      '@mizauka/valance-ui':
+        specifier: workspace:*
+        version: link:../valance-ui
       vue:
         specifier: ^3.5.0
         version: 3.5.46(typescript@5.9.3)

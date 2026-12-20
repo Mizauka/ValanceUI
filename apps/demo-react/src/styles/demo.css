@@ -1,0 +1,178 @@
+/* ==========================================================================
+   Valance UI React Demo — 1:1 Shell Styles (mirrors apps/demo/src/App.vue)
+   View-specific CSS lives in per-view stylesheets imported by each view.
+   ========================================================================== */
+
+.demo-shell {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--bg-base);
+}
+
+.drawer-body {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.demo-panel-anim {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.mobile-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.mobile-slide-stage {
+  position: relative;
+  width: 100%;
+  min-height: 100%;
+  overflow: hidden;
+}
+
+.center-scroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.center-pad {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 20px 24px 64px 24px;
+}
+
+.center-pad.mobile {
+  padding: 14px 14px calc(144px + var(--vl-safe-bottom, env(safe-area-inset-bottom, 0px))) 14px;
+}
+
+.search-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.search-row {
+  padding: 9px 10px;
+  text-align: left;
+  background-color: var(--bg-elevated);
+  border-left: 3px solid transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.search-row:hover {
+  background-color: var(--bg-hover);
+}
+
+.search-row.active {
+  background-color: var(--accent-primary-soft);
+  border-left-color: var(--accent-primary);
+}
+
+.search-row strong {
+  font-size: var(--ui-font-md);
+  color: var(--text-primary);
+}
+
+.search-row small {
+  font-size: var(--ui-font-xs);
+  color: var(--text-muted);
+}
+
+.setting-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.set-lbl {
+  font-size: var(--ui-font-sm);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.insp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.insp-kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--ui-font-sm);
+  color: var(--text-secondary);
+  padding: 3px 0;
+}
+
+.insp-kv code {
+  font-family: var(--font-mono);
+  color: var(--accent-primary-text);
+  font-weight: 700;
+}
+
+.insp-desc {
+  margin: 6px 0 0 0;
+  font-size: var(--ui-font-xs);
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.st-muted {
+  color: var(--text-muted);
+}
+
+/* Smooth vertical enter animation matching Vue vl-slide-fade-v-next/prev */
+@keyframes demoEnterVNext {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes demoEnterVPrev {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.demo-enter-v-next {
+  animation: demoEnterVNext 0.22s var(--ease-decel, cubic-bezier(0.2, 0.6, 0.3, 1)) both;
+}
+
+.demo-enter-v-prev {
+  animation: demoEnterVPrev 0.22s var(--ease-decel, cubic-bezier(0.2, 0.6, 0.3, 1)) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-enter-v-next,
+  .demo-enter-v-prev {
+    animation: none;
+  }
+}

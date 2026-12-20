@@ -1,4 +1,4 @@
-import type { AccentScheme, ThemePreference } from '@mizauka/valance-ui-vue'
+import type { AccentScheme, ThemePreference } from '@mizauka/valance-ui/vue'
 
 export interface DemoSectionText {
   title: string

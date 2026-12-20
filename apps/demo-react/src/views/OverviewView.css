@@ -1,0 +1,133 @@
+.v-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.v-overview .hero-banner {
+  position: relative;
+  padding: 22px 24px 22px 28px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--divider-hairline);
+}
+
+.v-overview .hero-accent {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  background-color: var(--accent-primary);
+}
+
+.v-overview .hero-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.v-overview .hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.v-overview .hero-title {
+  margin: 0;
+  font-size: clamp(22px, 3vw, 28px);
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.v-overview .hero-desc {
+  margin: 0;
+  font-size: var(--ui-font-base);
+  color: var(--text-secondary);
+  line-height: 1.65;
+  max-width: 780px;
+}
+
+.v-overview .hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.v-overview .stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.v-overview .geo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.v-overview .geo-card {
+  padding: 14px;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--divider-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.v-overview .geo-preview {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--bg-surface);
+  margin-bottom: 4px;
+}
+
+.v-overview .geo-rect {
+  width: 44px;
+  height: 44px;
+  background-color: var(--accent-primary);
+}
+
+.v-overview .geo-circle {
+  width: 44px;
+  height: 44px;
+  background-color: var(--accent-secondary);
+}
+
+.v-overview .geo-pill {
+  width: 96px;
+  height: 36px;
+  background-color: var(--accent-primary);
+}
+
+.v-overview .geo-card strong {
+  font-size: var(--ui-font-md);
+  color: var(--text-primary);
+}
+
+.v-overview .geo-card code {
+  font-family: var(--font-mono);
+  font-size: var(--ui-font-xs);
+  color: var(--accent-primary-text);
+}
+
+.v-overview .geo-card span {
+  font-size: var(--ui-font-sm);
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.v-overview .module-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.v-overview .mod-desc {
+  margin: 4px 0 0 0;
+  font-size: var(--ui-font-sm);
+  color: var(--text-secondary);
+  line-height: 1.55;
+}

@@ -1,0 +1,65 @@
+.v-overlays {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.v-overlays .two-col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+.v-overlays .btn-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.v-overlays .alert-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.v-overlays .prog-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.v-overlays .rings-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.v-overlays .skel-demo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 6px;
+}
+
+.v-overlays .sheet-demo-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: var(--ui-font-md);
+  color: var(--text-secondary);
+}
+
+.v-overlays .sheet-demo-body p {
+  margin: 0;
+}
+
+.v-overlays .ctx-area {
+  padding: 6px 12px;
+  font-size: var(--ui-font-xs);
+  font-weight: 700;
+  background-color: var(--bg-surface);
+  border: 1px dashed var(--divider-strong);
+  color: var(--text-secondary);
+  cursor: context-menu;
+  user-select: none;
+}

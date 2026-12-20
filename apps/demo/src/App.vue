@@ -35,7 +35,7 @@ import {
   type TabBarItem,
   type ThemePreference,
   type AccentScheme,
-} from '@mizauka/valance-ui-vue'
+} from '@mizauka/valance-ui/vue'
 import { useDemoI18n } from './i18n'
 import OverviewView from './views/OverviewView.vue'
 import ColorsView from './views/ColorsView.vue'
@@ -673,7 +673,7 @@ onBeforeUnmount(() => {
     <VlStatusBar brand="VALENCE UI">
       <template #left>
         <VlBadge tone="secondary" size="xs">v1.0.0</VlBadge>
-        <span>@mizauka/valance-ui-vue</span>
+        <span>@mizauka/valance-ui/vue</span>
         <span class="st-muted">{{ t.app.statusBar.tabsCount(openTabs.length) }}</span>
       </template>
       <template #right>

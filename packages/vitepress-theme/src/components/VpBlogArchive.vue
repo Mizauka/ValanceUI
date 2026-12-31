@@ -71,7 +71,7 @@ function pickTag(tag: string) {
             <span class="tl-dot shape-circle" />
             <span class="tl-date">{{ post.dateText ?? post.date }}</span>
             <span class="tl-title">{{ post.title }}</span>
-            <VlBadge v-if="post.category" tone="primary" size="xs">{{ post.category }}</VlBadge>
+            <VlBadge v-if="post.category" tone="primary" size="xs" class="tl-badge">{{ post.category }}</VlBadge>
             <VlIcon name="arrow-right" :size="12" class="tl-arrow" />
           </button>
         </div>
@@ -85,6 +85,7 @@ function pickTag(tag: string) {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
 }
 
 .archive-head {
@@ -144,15 +145,19 @@ function pickTag(tag: string) {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
 }
 
 .timeline-list {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   border-top: 1px solid var(--divider-hairline);
 }
 
 .timeline-row {
+  width: 100%;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -182,6 +187,7 @@ function pickTag(tag: string) {
   font-size: var(--ui-font-xs);
   color: var(--text-muted);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .tl-title {
@@ -193,6 +199,10 @@ function pickTag(tag: string) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.tl-badge {
+  flex-shrink: 0;
 }
 
 .tl-arrow {

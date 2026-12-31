@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import {
   ALL_M3_SHAPES,
@@ -215,6 +215,80 @@ describe('@mizauka/valance-ui-vue core components', () => {
     window.dispatchEvent(new PointerEvent('pointerup', { clientX: 110, clientY: 200 }))
     expect(dualInner.emitted('update:rightOpen')?.[0]).toEqual([true])
     expect(dualOuter.emitted('update:rightOpen')).toBeUndefined()
+  })
+
+  it('supports long-press drag from VlTitleBar mobile sidebar toggle button without triggering click toggle', async () => {
+    const toggleSpy = vi.fn()
+    const host = mount({
+      components: { VlPushDrawer, VlTitleBar },
+      setup() {
+        return { toggleSpy }
+      },
+      template: `
+        <VlPushDrawer :open="false" contained :drawer-width="260">
+          <template #drawer><div class="drawer-slot">Nav</div></template>
+          <VlTitleBar mode="mobile" center-text="Blog" @toggle-left="toggleSpy" />
+        </VlPushDrawer>
+      `,
+    })
+    const drawer = host.findComponent(VlPushDrawer)
+    const toggleBtn = host.find('.vl-panel-toggle.is-mobile-circle')
+    expect(toggleBtn.attributes('data-drawer-drag-handle')).toBe('left')
+
+    // Drag right from the topbar sidebar button opens drawer cleanly
+    await toggleBtn.trigger('pointerdown', { clientX: 24, clientY: 28, button: 0, pointerType: 'touch' })
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: 160, clientY: 42 }))
+    window.dispatchEvent(new PointerEvent('pointerup', { clientX: 160, clientY: 42 }))
+    expect(drawer.emitted('update:open')?.[0]).toEqual([true])
+
+    // Post-drag click is suppressed by VlPushDrawer capture handler
+    await toggleBtn.trigger('click')
+    expect(toggleSpy).not.toHaveBeenCalled()
+
+    // Normal tap without dragging still fires toggle-left
+    await new Promise((r) => setTimeout(r, 260))
+    await toggleBtn.trigger('click')
+    expect(toggleSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('compensates VlSideNav glide highlight coordinates when ancestor is CSS-scaled', async () => {
+    const side = mount(VlSideNav, {
+      props: {
+        activeId: 's1',
+        groups: [
+          {
+            id: 'g1',
+            label: 'Group',
+            defaultOpen: true,
+            items: [
+              { id: 's1', label: 'Item 1' },
+              { id: 's2', label: 'Item 2' },
+            ],
+          },
+        ],
+      },
+    })
+    const tree = side.find('.vl-side-nav').element as HTMLElement
+    const items = side.findAll('.vl-nav-item').map((b) => b.element as HTMLElement)
+    const scale = 0.92
+    Object.defineProperty(tree, 'offsetHeight', { configurable: true, value: 400 })
+    Object.defineProperty(tree, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({ left: 0, top: 100, width: 240 * scale, height: 400 * scale, right: 240 * scale, bottom: 100 + 400 * scale }),
+    })
+    Object.defineProperty(items[1]!, 'offsetHeight', { configurable: true, value: 34 })
+    Object.defineProperty(items[1]!, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({ left: 0, top: 100 + 200 * scale, width: 240 * scale, height: 34 * scale, right: 240 * scale, bottom: 100 + 234 * scale }),
+    })
+
+    await side.setProps({ activeId: 's2' })
+    await Promise.resolve()
+    await side.vm.$nextTick()
+
+    const style = side.find('.vl-sidenav-glide-block').attributes('style') ?? ''
+    expect(style).toContain('translateY(200px)')
+    expect(style).toContain('height: 34px')
   })
 
   it('renders VlDockSheet in floating and flush modes, with standalone stacking higher than unified', async () => {

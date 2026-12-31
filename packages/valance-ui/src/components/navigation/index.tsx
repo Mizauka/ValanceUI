@@ -137,6 +137,8 @@ export const VlTitleBar = defineVlComponent<VlTitleBarProps>({
                   type="button"
                   class={cx('vl-panel-toggle is-mobile-circle', leftActive && 'active')}
                   title={leftTitle ?? messages.nav.titleBarLeftTitle}
+                  data-drawer-drag-handle="left"
+                  onContextMenu={(e: MouseEvent) => e.preventDefault()}
                   onClick={() => ctx.emit('toggle-left')}
                 >
                   <VlIcon name="panel-left" size={16} />
@@ -188,6 +190,8 @@ export const VlTitleBar = defineVlComponent<VlTitleBarProps>({
                     type="button"
                     class={cx('vl-panel-toggle secondary', rightActive && 'active')}
                     title={rightTitle ?? messages.nav.titleBarRightTitle}
+                    data-drawer-drag-handle={mode === 'mobile' ? 'right' : undefined}
+                    onContextMenu={mode === 'mobile' ? (e: MouseEvent) => e.preventDefault() : undefined}
                     onClick={() => ctx.emit('toggle-right')}
                   >
                     <VlIcon

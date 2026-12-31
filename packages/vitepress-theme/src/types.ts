@@ -40,7 +40,8 @@ export interface ValanceThemeConfig {
   posts?: BlogPostMeta[]
   enableTabs?: boolean
   enableReadingSettings?: boolean
-  mobileBottomMode?: 'auto' | 'unified' | 'dock-sheet' | 'nav-dock'
+  /** @deprecated Mobile navigation uses VlTitleBar + VlPushDrawer sidebars directly. */
+  mobileBottomMode?: 'auto' | 'unified' | 'dock-sheet' | 'nav-dock' | 'none'
   footerNote?: string
   accentDefault?: 'default' | 'swapped'
   paletteDefault?: string

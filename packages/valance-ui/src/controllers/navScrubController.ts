@@ -48,6 +48,7 @@ export function createNavScrubController(options: NavScrubGestureOptions) {
   let metricsCache: NavScrubItemMetric[] = []
   let allowedGroupSet: Set<number> | null = null
   let containerStartClient = 0
+  let containerScale = 1
   let suppressClickFlag = false
   let suppressTimer: ReturnType<typeof setTimeout> | null = null
   let holdTimer: ReturnType<typeof setTimeout> | null = null
@@ -84,7 +85,16 @@ export function createNavScrubController(options: NavScrubGestureOptions) {
     const els = options.getItems()
     if (!container || !els.length) return []
     const cRect = container.getBoundingClientRect()
-    const borderStart = options.axis === 'x' ? container.clientLeft : container.clientTop
+    const scale =
+      options.axis === 'x'
+        ? container.offsetWidth > 0 && cRect.width > 0
+          ? cRect.width / container.offsetWidth
+          : 1
+        : container.offsetHeight > 0 && cRect.height > 0
+          ? cRect.height / container.offsetHeight
+          : 1
+    containerScale = scale > 0.01 ? scale : 1
+    const borderStart = (options.axis === 'x' ? container.clientLeft : container.clientTop) * containerScale
     containerStartClient = (options.axis === 'x' ? cRect.left : cRect.top) + borderStart
 
     const list: NavScrubItemMetric[] = []
@@ -97,16 +107,16 @@ export function createNavScrubController(options: NavScrubGestureOptions) {
         ? options.axis === 'x'
           ? el.offsetLeft
           : el.offsetTop
-        : options.axis === 'x'
-          ? rect.left - containerStartClient
-          : rect.top - containerStartClient
+        : (options.axis === 'x'
+            ? rect.left - containerStartClient
+            : rect.top - containerStartClient) / containerScale
       const size =
         options.axis === 'x'
           ? rect.width > 0
-            ? rect.width
+            ? rect.width / containerScale
             : el.offsetWidth
           : rect.height > 0
-            ? rect.height
+            ? rect.height / containerScale
             : el.offsetHeight
       if (size <= 0) return
       list.push({
@@ -177,7 +187,7 @@ export function createNavScrubController(options: NavScrubGestureOptions) {
 
     const first = pool[0]!
     const last = pool[pool.length - 1]!
-    const ptrRel = (options.axis === 'x' ? clientX : clientY) - containerStartClient
+    const ptrRel = ((options.axis === 'x' ? clientX : clientY) - containerStartClient) / containerScale
     const approxSize = interpolateSize(ptrRel, pool)
     const rawStart = ptrRel - grabOffsetInItem
     const minStart = first.start
@@ -305,7 +315,7 @@ export function createNavScrubController(options: NavScrubGestureOptions) {
     startClientY = e.clientY
     movedPrimary = false
 
-    const ptrRel = (options.axis === 'x' ? e.clientX : e.clientY) - containerStartClient
+    const ptrRel = ((options.axis === 'x' ? e.clientX : e.clientY) - containerStartClient) / containerScale
     const allEnabled = metricsCache.filter((m) => !m.disabled)
     const touchedMetric =
       typeof itemIndex === 'number'

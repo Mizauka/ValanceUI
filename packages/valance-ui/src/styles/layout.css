@@ -241,6 +241,8 @@
 
 .vl-panel-padded {
   padding: var(--pane-pad);
+  min-width: 0;
+  width: 100%;
 }
 
 /* ── VlScrollArea ─────────────────────────────────────────────────────────── */
@@ -693,6 +695,7 @@
 .vl-accordion {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .vl-accordion.surf-surface {
@@ -770,6 +773,7 @@
 
 .vl-collapse {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 0fr;
   opacity: 0;
   transition:
@@ -783,6 +787,7 @@
 }
 
 .vl-collapse-inner {
+  min-width: 0;
   min-height: 0;
   overflow: hidden;
 }
@@ -792,6 +797,7 @@
 }
 
 .vl-collapse-content {
+  min-width: 0;
   transform: translateY(-4px);
   transition: transform var(--vl-collapse-ms, 320ms) var(--ease-decel);
 }

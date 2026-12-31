@@ -61,6 +61,8 @@ export function createPushDrawerController(options: PushDrawerControllerOptions)
   let gestureActive = false
   let gestureLocked: 'none' | 'horizontal' | 'vertical' = 'none'
   let gestureActiveSide: 'left' | 'right' | null = null
+  let gestureFromHandle = false
+  let gestureHandleSide: 'left' | 'right' | null = null
   let gestureStartX = 0
   let gestureStartY = 0
   let gestureStartSigned = 0
@@ -108,7 +110,7 @@ export function createPushDrawerController(options: PushDrawerControllerOptions)
   )
 
   function blockHorizontalTouchScroll(e: TouchEvent): void {
-    if (gestureLocked === 'horizontal' && e.cancelable) {
+    if ((gestureLocked === 'horizontal' || gestureFromHandle) && e.cancelable) {
       e.preventDefault()
     }
   }
@@ -119,6 +121,8 @@ export function createPushDrawerController(options: PushDrawerControllerOptions)
     gestureActive = false
     gestureLocked = 'none'
     gestureActiveSide = null
+    gestureFromHandle = false
+    gestureHandleSide = null
     if (typeof window === 'undefined') return
     window.removeEventListener('pointermove', onPointerMove)
     window.removeEventListener('pointerup', onPointerUp)
@@ -153,14 +157,20 @@ export function createPushDrawerController(options: PushDrawerControllerOptions)
       return
     }
 
-    if (ignoreSelector && target?.closest(ignoreSelector)) {
+    const dragHandle = target?.closest('[data-drawer-drag-handle]') as HTMLElement | null
+    const isDragHandle = Boolean(dragHandle)
+    const rawSide = dragHandle?.getAttribute('data-drawer-drag-handle')
+    const handleSide: 'left' | 'right' | null =
+      rawSide === 'left' || rawSide === 'right' ? rawSide : null
+
+    if (!isDragHandle && ignoreSelector && target?.closest(ignoreSelector)) {
       return
     }
 
     const anyOpen =
       (hasLeft.peek() && getIsOpen()) || (hasRight.peek() && Boolean(getIsRightOpen()))
 
-    if (!anyOpen) {
+    if (!anyOpen && !isDragHandle) {
       if (target?.closest(FOCUSABLE_OR_INTERACTIVE_SELECTOR)) return
       if (hasHorizontalScrollableAncestor(target, host)) return
       if (e.pointerType === 'mouse' && target && !target.closest('[data-drawer-drag-zone]')) {
@@ -180,6 +190,8 @@ export function createPushDrawerController(options: PushDrawerControllerOptions)
     gestureActive = true
     gestureLocked = 'none'
     gestureActiveSide = null
+    gestureFromHandle = isDragHandle
+    gestureHandleSide = handleSide
     gesturePointerType = e.pointerType || 'mouse'
     lastApplyMs = 0
     gestureStartX = e.clientX
@@ -193,6 +205,9 @@ export function createPushDrawerController(options: PushDrawerControllerOptions)
     window.addEventListener('pointermove', onPointerMove, { passive: false })
     window.addEventListener('pointerup', onPointerUp)
     window.addEventListener('pointercancel', onPointerUp)
+    if (isDragHandle && gesturePointerType === 'touch') {
+      window.addEventListener('touchmove', blockHorizontalTouchScroll, { passive: false })
+    }
   }
 
   function applyHorizontalPosition(clientX: number): void {
@@ -214,16 +229,22 @@ export function createPushDrawerController(options: PushDrawerControllerOptions)
     const dy = e.clientY - gestureStartY
 
     if (gestureLocked === 'none') {
-      const slop = gesturePointerType === 'mouse' || gesturePointerType === 'pen' ? 4 : 10
+      const slop =
+        gesturePointerType === 'mouse' || gesturePointerType === 'pen'
+          ? 4
+          : gestureFromHandle
+            ? 6
+            : 10
       if (Math.abs(dx) < slop && Math.abs(dy) < slop) return
-      if (Math.abs(dx) > Math.abs(dy) * 1.35) {
+      const horizontalRatio = gestureFromHandle ? 0.75 : 1.35
+      if (Math.abs(dx) > Math.abs(dy) * horizontalRatio) {
         const curSigned = rightProgress.peek() > 0 ? -rightProgress.peek() : progress.peek()
         let nextSide: 'left' | 'right' | null = null
         if (curSigned > 0.01 && dx < 0) nextSide = 'left'
         else if (curSigned < -0.01 && dx > 0) nextSide = 'right'
         else if (Math.abs(curSigned) <= 0.01) {
-          if (hasLeft.peek() && dx > 0) nextSide = 'left'
-          else if (hasRight.peek() && dx < 0) nextSide = 'right'
+          if (hasLeft.peek() && dx > 0 && gestureHandleSide !== 'right') nextSide = 'left'
+          else if (hasRight.peek() && dx < 0 && gestureHandleSide !== 'left') nextSide = 'right'
         }
         if (nextSide) {
           gestureActiveSide = nextSide

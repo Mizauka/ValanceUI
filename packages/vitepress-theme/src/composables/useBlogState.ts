@@ -92,6 +92,7 @@ const selectedTag = ref<string | null>(null)
 const selectedCategory = ref<string | null>(null)
 
 const mobileDrawerOpen = ref(false)
+const mobileRightDrawerOpen = ref(false)
 const mobileDockDetent = ref<DockDetent>('docked')
 const mobileNavDirection = ref<'left' | 'right'>('left')
 
@@ -318,6 +319,7 @@ export function useBlogState() {
     }
     if (isPhone.value) {
       mobileDrawerOpen.value = false
+      mobileRightDrawerOpen.value = false
       mobileDockDetent.value = 'docked'
     }
     if (currentPath.value !== norm) {
@@ -351,6 +353,7 @@ export function useBlogState() {
     if (isPhone.value) {
       activitySection.value = sec
       mobileDrawerOpen.value = true
+      mobileRightDrawerOpen.value = false
       mobileDockDetent.value = 'docked'
       return
     }
@@ -375,7 +378,10 @@ export function useBlogState() {
   function toggleLeftPanel() {
     if (isPhone.value) {
       mobileDrawerOpen.value = !mobileDrawerOpen.value
-      if (mobileDrawerOpen.value) mobileDockDetent.value = 'docked'
+      if (mobileDrawerOpen.value) {
+        mobileRightDrawerOpen.value = false
+        mobileDockDetent.value = 'docked'
+      }
       return
     }
     if (isDual.value) {
@@ -388,8 +394,8 @@ export function useBlogState() {
 
   function toggleRightPanel() {
     if (isPhone.value) {
-      mobileDockDetent.value = mobileDockDetent.value === 'docked' ? 'half' : 'docked'
-      if (mobileDockDetent.value !== 'docked') mobileDrawerOpen.value = false
+      mobileRightDrawerOpen.value = !mobileRightDrawerOpen.value
+      if (mobileRightDrawerOpen.value) mobileDrawerOpen.value = false
       return
     }
     if (isDual.value) {
@@ -462,6 +468,7 @@ export function useBlogState() {
     }
     if (isPhone.value) {
       mobileDrawerOpen.value = false
+      mobileRightDrawerOpen.value = false
       mobileDockDetent.value = 'docked'
     }
   })
@@ -501,6 +508,7 @@ export function useBlogState() {
     selectedTag,
     selectedCategory,
     mobileDrawerOpen,
+    mobileRightDrawerOpen,
     mobileDockDetent,
     mobileNavDirection,
     readingProgress,

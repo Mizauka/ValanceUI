@@ -6,39 +6,29 @@ import {
   nextTick,
   onMounted,
   onBeforeUnmount,
-  markRaw,
-  shallowReactive,
-  type Component,
-  type ComponentPublicInstance,
 } from 'vue'
-import { Content, useRoute } from 'vitepress'
+import { Content } from 'vitepress'
 import {
   VlActivityBar,
   VlBackTop,
   VlBadge,
-  VlBottomDock,
   VlBreadcrumb,
   VlButton,
   VlCommandPalette,
-  VlDockSheet,
   VlIcon,
   VlIconButton,
-  VlPalettePicker,
   VlProgress,
   VlPushDrawer,
   VlScrollArea,
   VlSegmentedControl,
-  VlSnapPager,
   VlSplitPane,
   VlStatusBar,
-  VlStepper,
   VlTabBar,
   VlTitleBar,
   VlToast,
   useThemeMode,
   useWidthTransition,
   type ActivityBarItem,
-  type BottomDockItem,
   type CommandPaletteItem,
   type SegmentOption,
 } from '@mizauka/valance-ui-vue'
@@ -53,7 +43,6 @@ import {
   normalizeBlogPath,
   BLOG_WIDTH_PX,
   type BlogActivitySection,
-  type BlogFontFamily,
   type BlogWidthPreset,
 } from '../composables/useBlogState'
 
@@ -80,8 +69,7 @@ const {
   fontFamily,
   widthPreset,
   mobileDrawerOpen,
-  mobileDockDetent,
-  mobileNavDirection,
+  mobileRightDrawerOpen,
   readingProgress,
   headings,
   activeHeadingId,
@@ -95,9 +83,6 @@ const {
   setLeftWidth,
   setRightWidth,
   setDualSideRatio,
-  setFontSize,
-  setLineHeight,
-  setFontFamily,
   setWidthPreset,
   saveScroll,
   getScroll,
@@ -113,42 +98,14 @@ const {
   toggleAccent,
 } = useThemeMode()
 const { isWidthMorphing, runWidthTransition } = useWidthTransition()
-const route = useRoute()
 
 const scrollRef = ref<InstanceType<typeof VlScrollArea> | null>(null)
+const mobileScrollRef = ref<InstanceType<typeof VlScrollArea> | null>(null)
 const desktopVp = ref<HTMLElement | null>(null)
 const cmdPaletteOpen = ref(false)
 
-const pageScrollRefs: Record<string, InstanceType<typeof VlScrollArea> | null> = {}
-const docComponents = shallowReactive<Record<string, Component>>({})
-const docNotFoundPaths = shallowReactive<Record<string, boolean>>({})
-
-function setPageScrollRef(path: string, el: Element | ComponentPublicInstance | null) {
-  pageScrollRefs[path] = (el as InstanceType<typeof VlScrollArea> | null) ?? null
-}
-
-function captureCurrentRoute() {
-  const norm = currentPath.value
-  if (layoutKind.value === '404') {
-    docNotFoundPaths[norm] = true
-    return
-  }
-  delete docNotFoundPaths[norm]
-  if (layoutKind.value === 'doc' && route.component) {
-    docComponents[norm] = markRaw(route.component)
-  }
-}
-
-watch(
-  [currentPath, layoutKind, () => route.component],
-  () => {
-    captureCurrentRoute()
-  },
-  { immediate: true },
-)
-
 function getActiveScrollArea(): InstanceType<typeof VlScrollArea> | null {
-  return isPhone.value ? (pageScrollRefs[currentPath.value] ?? null) : scrollRef.value
+  return isPhone.value ? mobileScrollRef.value : scrollRef.value
 }
 
 function getActiveViewport(): HTMLElement | null {
@@ -181,33 +138,6 @@ const widthOptions: SegmentOption<BlogWidthPreset>[] = [
   { value: 'standard', label: '标准' },
   { value: 'wide', label: '宽' },
 ]
-
-const fontOptions: SegmentOption<BlogFontFamily>[] = [
-  { value: 'sans', label: '无衬线' },
-  { value: 'serif', label: '衬线体' },
-]
-
-const mobileDockItems = computed<BottomDockItem[]>(() => [
-  { id: '/', label: '首页', icon: 'home' },
-  { id: '/archive', label: '归档', icon: 'archive' },
-  { id: '/about', label: '关于', icon: 'user' },
-])
-
-const mobileDockIds = computed(() => mobileDockItems.value.map((item) => item.id))
-
-const activeMobileNav = computed(() => {
-  const match = mobileDockItems.value.find((item) => item.id === currentPath.value)
-  return match ? match.id : '/'
-})
-
-const mobilePagerDirection = computed<'next' | 'prev'>(() =>
-  mobileNavDirection.value === 'left' ? 'next' : 'prev',
-)
-
-const useMobileDockSheet = computed(() => {
-  const mode = themeCfg.value.mobileBottomMode ?? 'unified'
-  return mode !== 'nav-dock'
-})
 
 const commandItems = computed<CommandPaletteItem[]>(() => {
   const items: CommandPaletteItem[] = [
@@ -278,16 +208,6 @@ function onCommandSelect(item: CommandPaletteItem) {
     return
   }
   openPath(item.id)
-}
-
-function getAdjacentForPath(path: string) {
-  const norm = normalizeBlogPath(path)
-  const idx = posts.value.findIndex((p) => normalizeBlogPath(p.url) === norm)
-  if (idx === -1) return { prev: null, next: null }
-  return {
-    prev: idx < posts.value.length - 1 ? posts.value[idx + 1] ?? null : null,
-    next: idx > 0 ? posts.value[idx - 1] ?? null : null,
-  }
 }
 
 const breadcrumbItems = computed(() => {
@@ -373,7 +293,7 @@ function jumpToHeading(id: string) {
   }
   if (isPhone.value) {
     mobileDrawerOpen.value = false
-    mobileDockDetent.value = 'docked'
+    mobileRightDrawerOpen.value = false
   }
 }
 
@@ -396,17 +316,13 @@ function handleKeydown(e: KeyboardEvent) {
 }
 
 watch(currentPath, async (next, prev) => {
-  if (!isPhone.value) {
-    const vp = scrollRef.value?.getViewport()
-    if (vp && prev) saveScroll(prev, vp.scrollTop)
-  }
+  const prevVp = getActiveViewport()
+  if (prevVp && prev) saveScroll(prev, prevVp.scrollTop)
   await nextTick()
   const activeArea = getActiveScrollArea()
   const newVp = activeArea?.getViewport() ?? null
   if (newVp) {
-    if (!isPhone.value) {
-      newVp.scrollTop = getScroll(next)
-    }
+    newVp.scrollTop = getScroll(next)
     handleCanvasScroll(newVp)
   }
   if (!isPhone.value) {
@@ -424,7 +340,6 @@ watch(isPhone, async () => {
 
 onMounted(async () => {
   ensureHydrated()
-  captureCurrentRoute()
   await nextTick()
   const activeArea = getActiveScrollArea()
   const vp = activeArea?.getViewport() ?? null
@@ -446,11 +361,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <!-- ==================== MOBILE PUSH-DRAWER + SNAP PAGER + DOCK-TO-SHEET ==================== -->
+  <!-- ==================== MOBILE PUSH-DRAWER + TOPBAR + SIDEBAR NAVIGATION ==================== -->
   <VlPushDrawer
     v-if="isPhone"
     :open="mobileDrawerOpen"
+    :right-open="mobileRightDrawerOpen"
     @update:open="mobileDrawerOpen = $event"
+    @update:right-open="mobileRightDrawerOpen = $event"
   >
     <template #drawer>
       <VlActivityBar
@@ -465,13 +382,23 @@ onBeforeUnmount(() => {
       </div>
     </template>
 
+    <template #right-drawer>
+      <div class="mobile-drawer-panel">
+        <VpRightOutline @jump-heading="jumpToHeading">
+          <template #right-panel-after>
+            <slot name="right-panel-after" />
+          </template>
+        </VpRightOutline>
+      </div>
+    </template>
+
     <VlTitleBar
       mode="mobile"
       :brand-name="themeCfg.brandTitle ?? site.title"
       :center-text="centerPillText"
       center-active
       :left-active="mobileDrawerOpen"
-      :right-active="mobileDockDetent !== 'docked'"
+      :right-active="mobileRightDrawerOpen"
       @toggle-left="toggleLeftPanel"
       @toggle-right="toggleRightPanel"
     >
@@ -491,6 +418,16 @@ onBeforeUnmount(() => {
             title="切换亮暗模式"
             @click="toggleTheme($event)"
           />
+          <VlIconButton
+            v-if="layoutKind === 'doc'"
+            icon="panel-right"
+            size="sm"
+            tone="secondary"
+            :active="mobileRightDrawerOpen"
+            data-drawer-drag-handle="right"
+            title="显示/隐藏右侧大纲"
+            @click="toggleRightPanel"
+          />
         </div>
       </template>
     </VlTitleBar>
@@ -498,146 +435,68 @@ onBeforeUnmount(() => {
     <div class="mobile-stage-host">
       <VlProgress v-if="layoutKind === 'doc'" :value="readingProgress" :height="3" />
 
-      <VlSnapPager
+      <VlScrollArea
+        ref="mobileScrollRef"
         class="center-scroll"
-        :model-value="currentPath"
-        :pages="mobileDockIds"
-        :direction="mobilePagerDirection"
-        transition="fade"
-        aria-label="移动端博客分页"
+        @scroll="handleCanvasScroll"
       >
-        <template #default="{ pageId }">
-          <VlScrollArea
-            :ref="(el) => setPageScrollRef(pageId, el)"
-            class="center-scroll"
-            @scroll="(vp) => pageId === currentPath && handleCanvasScroll(vp)"
-          >
-            <div
-              class="center-canvas mobile"
-              :style="{
-                maxWidth: '100%',
-                '--reader-font-size': `${fontSize}px`,
-                '--reader-line-height': `${lineHeight}`,
-              }"
+        <div
+          class="center-canvas mobile"
+          :style="{
+            maxWidth: '100%',
+            '--reader-font-size': `${fontSize}px`,
+            '--reader-line-height': `${lineHeight}`,
+          }"
+        >
+          <VpBlogHome v-if="layoutKind === 'home'">
+            <template #home-hero-after>
+              <slot name="home-hero-after" />
+            </template>
+          </VpBlogHome>
+          <VpBlogArchive v-else-if="layoutKind === 'archive'" />
+          <VpNotFound v-else-if="layoutKind === '404'" />
+          <article v-else class="blog-doc-article">
+            <slot name="doc-before" />
+            <VpBlogPostHeader />
+            <div class="vp-doc vl-prose" :class="`font-${fontFamily}`">
+              <Content />
+            </div>
+            <slot name="doc-after" />
+
+            <nav
+              v-if="adjacentPosts.prev || adjacentPosts.next"
+              class="post-pager mobile shape-rect"
+              aria-label="上下篇导航"
             >
-              <VpBlogHome v-if="pageId === '/'" />
-              <VpBlogArchive v-else-if="pageId === '/archive'" />
-              <VpNotFound v-else-if="docNotFoundPaths[pageId]" />
-              <article v-else class="blog-doc-article">
-                <slot v-if="pageId === currentPath" name="doc-before" />
-                <VpBlogPostHeader :post-path="pageId" />
-                <div class="vp-doc vl-prose" :class="`font-${fontFamily}`">
-                  <component :is="docComponents[pageId]" v-if="docComponents[pageId]" />
-                  <Content v-else-if="pageId === currentPath" />
-                </div>
-                <slot v-if="pageId === currentPath" name="doc-after" />
+              <button
+                v-if="adjacentPosts.prev"
+                type="button"
+                class="pager-btn shape-pill"
+                @click="openPath(adjacentPosts.prev.url)"
+              >
+                <VlIcon name="arrow-left" :size="14" />
+                <span class="pager-text">
+                  <small>上一篇</small>
+                  <strong>{{ adjacentPosts.prev.title }}</strong>
+                </span>
+              </button>
 
-                <nav
-                  v-if="getAdjacentForPath(pageId).prev || getAdjacentForPath(pageId).next"
-                  class="post-pager mobile shape-rect"
-                  aria-label="上下篇导航"
-                >
-                  <button
-                    v-if="getAdjacentForPath(pageId).prev"
-                    type="button"
-                    class="pager-btn shape-pill"
-                    @click="openPath(getAdjacentForPath(pageId).prev!.url)"
-                  >
-                    <VlIcon name="arrow-left" :size="14" />
-                    <span class="pager-text">
-                      <small>上一篇</small>
-                      <strong>{{ getAdjacentForPath(pageId).prev!.title }}</strong>
-                    </span>
-                  </button>
-
-                  <button
-                    v-if="getAdjacentForPath(pageId).next"
-                    type="button"
-                    class="pager-btn shape-pill"
-                    @click="openPath(getAdjacentForPath(pageId).next!.url)"
-                  >
-                    <span class="pager-text align-right">
-                      <small>下一篇</small>
-                      <strong>{{ getAdjacentForPath(pageId).next!.title }}</strong>
-                    </span>
-                    <VlIcon name="arrow-right" :size="14" />
-                  </button>
-                </nav>
-              </article>
-            </div>
-          </VlScrollArea>
-        </template>
-      </VlSnapPager>
-
-      <!-- 2-in-1 Floating Nav + Dock-to-Sheet -->
-      <VlDockSheet
-        v-if="useMobileDockSheet"
-        :detent="mobileDockDetent"
-        :nav-items="mobileDockItems"
-        :active-nav="activeMobileNav"
-        :title="layoutKind === 'doc' ? '大纲与快捷调节' : '外观与快捷导航'"
-        :badge="layoutKind === 'doc' && headings.length ? `${headings.length} 节` : activePalette.name"
-        :icon="layoutKind === 'doc' ? 'book' : 'palette'"
-        @update:detent="mobileDockDetent = $event"
-        @update:active-nav="openPath"
-      >
-        <template #dock-right>
-          <VlBadge v-if="layoutKind === 'doc'" tone="primary" size="xs">
-            {{ Math.round(readingProgress) }}%
-          </VlBadge>
-        </template>
-
-        <div class="mobile-sheet-content">
-          <div class="mobile-quick-prefs">
-            <VlStepper
-              :model-value="fontSize"
-              :min="14"
-              :max="24"
-              :step="1"
-              :precision="0"
-              label="阅读字号"
-              :hint="`${fontSize} px`"
-              @update:model-value="setFontSize"
-            />
-            <VlStepper
-              :model-value="lineHeight"
-              :min="1.5"
-              :max="2.3"
-              :step="0.1"
-              :precision="2"
-              label="正文行距"
-              :hint="`${lineHeight.toFixed(2)} 倍`"
-              @update:model-value="setLineHeight"
-            />
-            <div class="mobile-pref-row">
-              <span class="mobile-pref-label">阅读字体</span>
-              <VlSegmentedControl
-                :model-value="fontFamily"
-                :options="fontOptions"
-                size="sm"
-                surface="surface"
-                @update:model-value="setFontFamily"
-              />
-            </div>
-          </div>
-
-          <div class="mobile-quick-prefs">
-            <VlPalettePicker compact />
-          </div>
-
-          <slot name="dock-sheet-body">
-            <VpRightOutline v-if="layoutKind === 'doc'" @jump-heading="jumpToHeading" />
-          </slot>
+              <button
+                v-if="adjacentPosts.next"
+                type="button"
+                class="pager-btn shape-pill"
+                @click="openPath(adjacentPosts.next.url)"
+              >
+                <span class="pager-text align-right">
+                  <small>下一篇</small>
+                  <strong>{{ adjacentPosts.next.title }}</strong>
+                </span>
+                <VlIcon name="arrow-right" :size="14" />
+              </button>
+            </nav>
+          </article>
         </div>
-      </VlDockSheet>
-
-      <VlBottomDock
-        v-else
-        :model-value="activeMobileNav"
-        :items="mobileDockItems"
-        variant="capsule"
-        @update:model-value="openPath"
-      />
+      </VlScrollArea>
     </div>
   </VlPushDrawer>
 
@@ -917,7 +776,7 @@ onBeforeUnmount(() => {
 }
 
 .center-canvas.mobile {
-  padding: 16px 14px calc(144px + var(--vl-safe-bottom, env(safe-area-inset-bottom, 0px))) 14px;
+  padding: 16px 14px calc(48px + var(--vl-safe-bottom, env(safe-area-inset-bottom, 0px))) 14px;
 }
 
 .doc-stat {
@@ -925,35 +784,6 @@ onBeforeUnmount(() => {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.mobile-sheet-content {
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.mobile-quick-prefs {
-  padding: 10px 12px;
-  background-color: var(--bg-elevated);
-  border: 1px solid var(--divider-hairline);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.mobile-pref-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.mobile-pref-label {
-  font-size: var(--ui-font-sm);
-  font-weight: 700;
-  color: var(--text-primary);
 }
 
 .post-pager {

@@ -103,9 +103,13 @@ export const VlSideNav = defineVlComponent<VlSideNavProps>({
       const elRect = el.getBoundingClientRect()
       if (elRect.height <= 0 && el.offsetHeight <= 0) return
       if (enableAnim && glideReady.peek()) animated.value = true
+      const scaleY =
+        nav.offsetHeight > 0 && navRect.height > 0 ? navRect.height / nav.offsetHeight : 1
       glideY.value =
-        elRect.height > 0 && navRect.height > 0 ? elRect.top - navRect.top : el.offsetTop
-      glideH.value = elRect.height > 0 ? elRect.height : el.offsetHeight
+        elRect.height > 0 && navRect.height > 0
+          ? (elRect.top - navRect.top) / scaleY
+          : el.offsetTop
+      glideH.value = elRect.height > 0 ? elRect.height / scaleY : el.offsetHeight
       if (!glideReady.peek()) glideReady.value = true
     }
 
